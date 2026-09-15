@@ -1,0 +1,71 @@
+---
+name: generador-imagenes-local
+description: >-
+  Generador local de imagenes SDXL con ComfyUI y comfy-mcp en Windows. Usar al
+  generar assets, sprites, retratos, props isometricos, escenas o comprobar
+  ComfyUI/MCP en el proyecto generador-imagenes. Invocar con @generador-imagenes-local.
+---
+# Generador local ComfyUI + MCP
+
+## Cuando usar este skill
+
+Proyecto en `generador-imagenes`: wrapper Windows con ComfyUI v0.35.2, SDXL Base 1.0 y MCP `comfy-mcp`.
+
+## Pre-vuelo obligatorio
+
+1. Comprobar ComfyUI: MCP `server_info` o `http://127.0.0.1:8188/system_stats`
+2. Si no responde: `.\start-comfy.cmd` o MCP `launch_comfyui`
+3. Tras mover carpeta: `.\register-cursor-mcp.cmd`
+
+## Generar SDXL
+
+**Desde CLI (reproducible):**
+
+```powershell
+.\generate.cmd --list-presets
+.\generate.cmd --preset miravet
+.\generate.cmd --preset pixel-sprite --prompt "pixel art goblin archer side view"
+.\generate.cmd --seed 42 --width 1024 --height 1024
+```
+
+**Desde MCP (Cursor):**
+
+1. `server_info` — confirmar GPU y ComfyUI activo
+2. `run_workflow` — pasar ruta absoluta a JSON en `workflows/` o `.generated/`
+3. **No** usar `generate_image` para SDXL (es SD1.5)
+
+Salida: `ComfyUI/output/<prefijo>/`
+
+## Presets gamedev
+
+| Preset | Resolucion | Uso |
+|--------|------------|-----|
+| `pixel-sprite` | 1024x1024 | Sprites (downscale en Aseprite) |
+| `isometric-prop` | 1024x1024 | Props isometricos |
+| `character-portrait` | 832x1216 | Retratos dialogo RPG |
+| `ui-icon` | 1024x1024 | Iconos inventario |
+| `miravet` | 1344x768 | Escena cinematografica 16:9 |
+| `smoke` | 512x512 | Prueba rapida |
+
+## Dos venvs
+
+- `.venv` — Comfy CLI + MCP + scripts
+- `ComfyUI/.venv` — PyTorch CUDA (no tocar pip aqui desde scripts MCP)
+
+## Validacion
+
+```powershell
+.\check-setup.cmd
+.\test.cmd
+.\test-mcp.cmd
+```
+
+## OOM / errores
+
+- Reducir `--width`, `--height`, `--steps`
+- Ver logs: MCP `get_logs`
+- MCP roto: `.\register-cursor-mcp.cmd` y recargar en Cursor
+
+## Referencia
+
+Ver `AGENTS.md` y `README.md` en la raiz del proyecto.

@@ -1,0 +1,10 @@
+.venv/
+ComfyUI/
+__pycache__/
+*.py[cod]
+
+# Archivos temporales que genera comfy-cli durante la resolucion.
+override.txt
+requirements.compiled
+workflows/.generated/
+

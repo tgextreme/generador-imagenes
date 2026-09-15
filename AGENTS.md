@@ -1,0 +1,78 @@
+# AGENTS.md — generador-imagenes
+
+## Propósito
+
+Wrapper Windows para generar imágenes **locales** con **ComfyUI** + **comfy-mcp**. Un solo modelo: **SDXL Base 1.0** (`sd_xl_base_1.0.safetensors`). GPU NVIDIA. Servidor en `http://127.0.0.1:8188`.
+
+## Entornos virtuales
+
+| Ruta | Contenido |
+|------|-----------|
+| `.venv/` | Comfy CLI, Comfy MCP, scripts del wrapper |
+| `ComfyUI/.venv/` | PyTorch CUDA, runtime ComfyUI (gestionado por Comfy CLI) |
+
+No mezclar dependencias entre venvs. Tras clonar: `.\setup.cmd`.
+
+## Scripts clave
+
+| Script | Función |
+|--------|---------|
+| `setup.cmd` | Crea `.venv`, instala ComfyUI v0.35.2, descarga SDXL, registra MCP |
+| `start-comfy.cmd` | Arranca ComfyUI (terminal abierta, `:8188`) |
+| `generate.cmd` | Genera vía MCP stdio con presets SDXL |
+| `test.cmd` | Tests unitarios (pytest, sin GPU) |
+| `register-cursor-mcp.cmd` | Regenera configs MCP tras mover el proyecto |
+
+Auxiliares: `check-setup.cmd`, `test-mcp.cmd` (e2e MCP), `stop-comfy.cmd`.
+
+## Presets SDXL
+
+| Preset | Tipo | Salida |
+|--------|------|--------|
+| `miravet` | Workflow fijo 16:9 | `ComfyUI/output/miravet/` |
+| `smoke` | Prueba 512×512 | `ComfyUI/output/smoke-test/` |
+| `pixel-sprite` | Plantilla gamedev | `ComfyUI/output/gamedev/pixel-sprite/` |
+| `isometric-prop` | Plantilla gamedev | `ComfyUI/output/gamedev/isometric/` |
+| `character-portrait` | Plantilla gamedev | `ComfyUI/output/gamedev/portrait/` |
+| `ui-icon` | Plantilla gamedev | `ComfyUI/output/gamedev/ui-icon/` |
+
+```powershell
+.\generate.cmd --list-presets
+.\generate.cmd --preset smoke
+.\generate.cmd --preset character-portrait --prompt "..."
+```
+
+Workflows en `workflows/sdxl-*.json`. Plantilla base: `workflows/sdxl-template.json`.
+
+## Carpeta de salida
+
+Todas las imágenes: **`ComfyUI/output/<prefijo>/`**.
+
+## MCP (servidor `comfy-mcp`)
+
+Herramientas principales:
+
+- **`server_info`** — GPU, workspace, estado de ComfyUI. Llamar primero.
+- **`run_workflow`** — Ejecuta JSON de `workflows/`. **Única vía MCP para SDXL.**
+
+No usar `generate_image` para SDXL (usa plantilla SD1.5). Control servidor: `launch_comfyui`, `stop_comfyui`.
+
+ComfyUI debe estar activo antes de generar (salvo `launch_comfyui`).
+
+## CLI vs MCP
+
+| CLI (`generate.cmd`) | MCP |
+|----------------------|-----|
+| Presets y flags reproducibles | Exploración desde Cursor |
+| Scripts y CI | `server_info`, arrancar/parar ComfyUI |
+| | `run_workflow` con JSON custom |
+
+Regla: **SDXL siempre** vía `generate.cmd` o `run_workflow`.
+
+## Convenciones
+
+1. Workspace raíz = esta carpeta.
+2. Tras mover el repo: `.\register-cursor-mcp.cmd`.
+3. OOM: reducir `--width`, `--height` o `--steps`.
+4. Cambios de workflow: validar con `.\test.cmd`.
+5. No versionar `.venv/`, `ComfyUI/`, ni `ComfyUI/output/`.

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "comfy-mcp": {
+      "type": "stdio",
+      "command": "REEMPLAZA_CON_RUTA_AL_PROYECTO\\.venv\\Scripts\\python.exe",
+      "args": [
+        "REEMPLAZA_CON_RUTA_AL_PROYECTO\\run-comfy-mcp.py"
+      ],
+      "cwd": "REEMPLAZA_CON_RUTA_AL_PROYECTO",
+      "env": {
+        "COMFY_BIN": "REEMPLAZA_CON_RUTA_AL_PROYECTO\\.venv\\Scripts\\comfy.exe"
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+[mcp_servers.comfy-mcp]
+command = 'C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes\\.venv\\Scripts\\python.exe'
+args = ['C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes\\run-comfy-mcp.py']
+cwd = 'C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes'
+startup_timeout_sec = 30
+tool_timeout_sec = 600
+
+[mcp_servers.comfy-mcp.env]
+COMFY_BIN = 'C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes\\.venv\\Scripts\\comfy.exe'

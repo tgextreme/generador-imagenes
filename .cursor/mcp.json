@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "comfy-mcp": {
+      "type": "stdio",
+      "command": "C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes\\.venv\\Scripts\\python.exe",
+      "args": [
+        "C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes\\run-comfy-mcp.py"
+      ],
+      "cwd": "C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes",
+      "env": {
+        "COMFY_BIN": "C:\\Users\\usuario\\Documents\\proyectos\\propio\\generador-imagenes\\.venv\\Scripts\\comfy.exe"
+      }
+    }
+  }
+}

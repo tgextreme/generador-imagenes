@@ -1,0 +1,151 @@
+# Generador local con ComfyUI + Comfy MCP
+
+Instalacion local preparada para Windows y una GPU NVIDIA RTX 5060 Ti.
+
+## Que hay instalado
+
+- ComfyUI `v0.35.2` en `ComfyUI/`.
+- PyTorch `2.14.0+cu130` y las dependencias de ComfyUI en `ComfyUI/.venv/`.
+- Comfy CLI `1.20.0` y Comfy MCP `0.10.0` en `.venv/`.
+- ComfyUI-Manager.
+- SDXL Base 1.0 en `ComfyUI/models/checkpoints/`.
+- Configuracion MCP local para Codex, Cursor y Claude Code.
+
+`run-comfy-mcp.py` prepara el `PATH` del proceso MCP para que las herramientas de iniciar, reiniciar y detener ComfyUI funcionen tambien cuando el cliente no activa el entorno virtual.
+
+Se mantienen dos entornos virtuales deliberadamente: `.venv` contiene las herramientas de control y `ComfyUI/.venv` contiene el runtime pesado de GPU administrado por Comfy CLI.
+
+## Instalacion desde cero
+
+Si clonas solo los archivos del wrapper (sin `.venv/` ni `ComfyUI/`), ejecuta:
+
+```powershell
+.\setup.cmd
+```
+
+Eso crea `.venv`, instala Comfy CLI + Comfy MCP, descarga ComfyUI `v0.35.2`, baja SDXL Base 1.0, deja el workspace por defecto apuntando a `ComfyUI/` y registra `comfy-mcp` en Cursor.
+
+Requisitos: Windows, Python 3.11+ en PATH, GPU NVIDIA con drivers CUDA recientes.
+
+**Nota:** `.venv/` y `ComfyUI/` no se versionan. Tras clonar, hay que ejecutar `setup.cmd`. Las rutas MCP se regeneran con `register-cursor-mcp.cmd` (plantilla en `mcp.json.example`).
+
+## Arrancar
+
+Desde PowerShell, en esta carpeta:
+
+```powershell
+.\start-comfy.cmd
+```
+
+Deja esa terminal abierta y visita <http://127.0.0.1:8188>. Para pasar argumentos adicionales a ComfyUI, anadelos al comando anterior.
+
+Si Codex o el MCP lo arrancaron en segundo plano, puedes detenerlo con:
+
+```powershell
+.\stop-comfy.cmd
+```
+
+Si lo arrancaste con `start-comfy.cmd`, detenlo con `Ctrl+C` en esa terminal.
+
+## Comprobar la instalacion
+
+```powershell
+.\check-setup.cmd
+```
+
+La comprobacion confirma PyTorch, CUDA, el nombre de la GPU, el checkpoint y, si el servidor esta arrancado, la API local.
+
+Para probar tambien el protocolo MCP de extremo a extremo, con ComfyUI arrancado:
+
+```powershell
+.\test-mcp.cmd
+```
+
+Anade `--generate` para ejecutar el workflow de prueba SDXL y crear una imagen en `ComfyUI/output/smoke-test/`.
+Anade `--launch` para probar que el MCP puede arrancar ComfyUI en segundo plano.
+
+## Generar imagenes
+
+Presets incluidos:
+
+| Preset | Uso | Salida |
+|---|---|---|
+| `miravet` | Escena templaria 16:9 | `ComfyUI/output/miravet/` |
+| `smoke` | Prueba rapida 512x512 | `ComfyUI/output/smoke-test/` |
+| `pixel-sprite` | Sprite pixel art 1024x1024 | `ComfyUI/output/gamedev/pixel-sprite/` |
+| `isometric-prop` | Prop isometrico | `ComfyUI/output/gamedev/isometric/` |
+| `character-portrait` | Retrato RPG 832x1216 | `ComfyUI/output/gamedev/portrait/` |
+| `ui-icon` | Icono UI plano | `ComfyUI/output/gamedev/ui-icon/` |
+
+```powershell
+.\generate.cmd
+.\generate.cmd --preset character-portrait --prompt "fantasy RPG portrait bust of dwarven blacksmith"
+.\generate.cmd --preset smoke
+.\generate.cmd --seed 12345
+.\generate.cmd --workflow .\workflows\sdxl-miravet-16x9.json
+```
+
+Las imagenes quedan en `ComfyUI/output/<prefijo>/`.
+
+Regenera configs MCP (Cursor, Claude Code y Codex) tras mover el proyecto:
+
+```powershell
+.\register-cursor-mcp.cmd
+```
+
+## Usar el MCP desde Cursor
+
+Herramientas utiles del servidor `comfy-mcp`:
+
+- `server_info` — comprueba GPU, workspace y si ComfyUI esta activo
+- `run_workflow` — ejecuta un JSON de workflow (como los de `workflows/`)
+- `generate_image` — atajo rapido con plantilla SD1.5 integrada (no SDXL)
+- `launch_comfyui` / `stop_comfyui` — control del servidor local
+
+Para SDXL usa `run_workflow` o el CLI `generate.cmd`.
+
+Listar presets:
+
+```powershell
+.\generate.cmd --list-presets
+```
+
+## Tests
+
+Tests unitarios (sin GPU):
+
+```powershell
+.\test.cmd
+```
+
+Incluye validacion de workflows SDXL, presets y configuracion MCP.
+
+Documentacion para agentes: `AGENTS.md`. Skill del proyecto: `@generador-imagenes-local`.
+
+La configuracion de Codex esta en `.codex/config.toml`, la de Cursor en `.cursor/mcp.json` y la de Claude Code en `.mcp.json`.
+
+### Cursor
+
+1. Abre esta carpeta como raiz del workspace.
+2. Ve a **Settings → MCP** y comprueba que `comfy-mcp` aparece activo.
+3. Si no aparece, recarga los servidores MCP o reinicia Cursor.
+4. Arranca ComfyUI con `.\start-comfy.cmd` antes de pedir generacion.
+
+Variables de entorno opcionales: `COMFY_API_KEY` (modelos cloud), `COMFYUI_URL` / `COMFYUI_HOST` (ComfyUI remoto), `COMFY_LOCAL_URL` (puerto distinto de `:8188`).
+
+ComfyUI debe estar arrancado para ejecutar workflows. Entonces puedes pedir, por ejemplo:
+
+> Confirma que mi ComfyUI local esta activo y genera con SDXL una ilustracion cinematografica de un caballero templario ante el castillo de Miravet, 16:9.
+
+Las imagenes creadas por ComfyUI se guardan normalmente en `ComfyUI/output/`.
+
+## Solucion de problemas
+
+| Problema | Solucion |
+|---|---|
+| ComfyUI no responde | `.\start-comfy.cmd` y espera a que cargue en `:8188` |
+| MCP no aparece en Cursor | `.\register-cursor-mcp.cmd` y recarga MCP |
+| CUDA no detectada | Reinstala drivers NVIDIA; ejecuta `.\setup.cmd` |
+| Falta SDXL | `.\setup.cmd` descarga el checkpoint automaticamente |
+| OOM / VRAM | Reduce `--width`/`--height` o `--steps` |
+| Rutas MCP rotas tras mover carpeta | `.\register-cursor-mcp.cmd` |
