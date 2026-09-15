@@ -45,6 +45,10 @@ Salida: `ComfyUI/output/<prefijo>/`
 | `character-portrait` | 832x1216 | Retratos dialogo RPG |
 | `ui-icon` | 1024x1024 | Iconos inventario |
 | `miravet` | 1344x768 | Escena cinematografica 16:9 |
+| `miravet-environment` | 1344x768 | Fondo castillo sin personajes |
+| `miravet-npc` | 832x1216 | Arnau / NPC dialogo |
+| `miravet-prop` | 1024x1024 | Puerta, cofre, objeto |
+| `miravet-stealth-ui` | 1024x1024 | Icono ojo/sospecha HUD |
 | `smoke` | 512x512 | Prueba rapida |
 
 ## Dos venvs

@@ -77,9 +77,20 @@ Presets incluidos:
 | `character-portrait` | Retrato RPG 832x1216 | `ComfyUI/output/gamedev/portrait/` |
 | `ui-icon` | Icono UI plano | `ComfyUI/output/gamedev/ui-icon/` |
 
+Presets **Sombras de Miravet** (1307, sigilo, documentos, Ebro):
+
+| Preset | Uso | Salida |
+|---|---|---|
+| `miravet-environment` | Fondo castillo/paisaje 16:9 | `ComfyUI/output/gamedev/miravet/environment/` |
+| `miravet-npc` | Retrato Arnau / NPC | `ComfyUI/output/gamedev/miravet/npc/` |
+| `miravet-prop` | Puerta, cofre, objeto | `ComfyUI/output/gamedev/miravet/prop/` |
+| `miravet-stealth-ui` | Icono HUD sigilo | `ComfyUI/output/gamedev/miravet/stealth-ui/` |
+
 ```powershell
 .\generate.cmd
-.\generate.cmd --preset character-portrait --prompt "fantasy RPG portrait bust of dwarven blacksmith"
+.\generate.cmd --preset miravet-npc
+.\generate.cmd --preset miravet-environment
+.\generate.cmd --preset miravet-prop --prompt "medieval iron chest with parchment documents"
 .\generate.cmd --preset smoke
 .\generate.cmd --seed 12345
 .\generate.cmd --workflow .\workflows\sdxl-miravet-16x9.json

@@ -97,6 +97,85 @@ PRESETS: dict[str, dict[str, Any]] = {
         "steps": 22,
         "prefix": "gamedev/ui-icon",
     },
+    "miravet-environment": {
+        "prompt": (
+            "cinematic wide establishing shot of Miravet castle on a limestone hill "
+            "above the Ebro river, Tarragona Catalonia Spain, 13th century medieval "
+            "fortress with round keep and stone walls, cypress trees, olive groves, "
+            "narrow riverbank path, golden hour volumetric light, dramatic clouds, "
+            "painterly digital matte painting, moody stealth adventure game background, "
+            "atmospheric depth, highly detailed architecture, epic horizontal composition, "
+            "no characters"
+        ),
+        "negative": (
+            "blurry, low quality, watermark, text, logo, modern buildings, cars, "
+            "anachronistic objects, cartoon, anime, oversaturated, fisheye, "
+            "distorted perspective, deformed architecture, ugly, cropped castle, "
+            "busy foreground characters, photograph, hdr halos, fantasy magic"
+        ),
+        "width": 1344,
+        "height": 768,
+        "steps": 28,
+        "prefix": "gamedev/miravet/environment",
+    },
+    "miravet-npc": {
+        "prompt": (
+            "dialogue portrait bust of Arnau de Rocafort, young Catalan squire in "
+            "the 13th century, short dark hair, weathered linen tunic, leather belt "
+            "and pouch with sealed documents, wary disciplined expression, subtle dirt "
+            "on face, painterly digital illustration, warm candle rim light, dark "
+            "vignette background, shoulders and head, Sombras de Miravet stealth game "
+            "NPC portrait, historical realism not fantasy, single face centered"
+        ),
+        "negative": (
+            "full body, wide shot, landscape, multiple faces, helmet covering face, "
+            "modern clothing, glowing magic, anime, cartoon, blurry, low quality, "
+            "watermark, text, logo, cropped head, deformed, ugly, photograph, "
+            "oversaturated, extra limbs, fantasy armor"
+        ),
+        "width": 832,
+        "height": 1216,
+        "steps": 24,
+        "prefix": "gamedev/miravet/npc",
+    },
+    "miravet-prop": {
+        "prompt": (
+            "game-ready medieval prop, heavy oak castle door with iron studs and "
+            "rusty ring handle, aged limestone frame, worn wood grain, moss in cracks, "
+            "orthographic front view, centered single object, painterly hand-textured "
+            "stylized realism, soft neutral studio lighting, plain dark gray background, "
+            "Sombras de Miravet stealth game asset, highly detailed"
+        ),
+        "negative": (
+            "room interior, corridor, wide scene, multiple objects, character, hands, "
+            "perspective distortion, isometric, top-down, photorealistic product photo, "
+            "blurry, low quality, watermark, text, logo, modern hardware, plastic, "
+            "deformed, ugly, busy background, cropped object"
+        ),
+        "width": 1024,
+        "height": 1024,
+        "steps": 26,
+        "prefix": "gamedev/miravet/prop",
+    },
+    "miravet-stealth-ui": {
+        "prompt": (
+            "flat stealth game HUD icon of an eye with half-closed lid, visibility and "
+            "suspicion meter symbol, bold readable silhouette, limited muted palette "
+            "ochre stone gray and dark red accent, soft circular gradient background, "
+            "adventure game UI style, centered single icon, high contrast, no text, "
+            "no letters"
+        ),
+        "negative": (
+            "photorealistic, 3d render, complex scene, document, parchment, handwriting, "
+            "blurry, low quality, watermark, text, letters, numbers, words, logo, "
+            "multiple icons, busy background, deformed, ugly, neon colors, "
+            "oversaturated"
+        ),
+        "width": 1024,
+        "height": 1024,
+        "steps": 22,
+        "prefix": "gamedev/miravet/stealth-ui",
+    },
 }
 
 
@@ -125,6 +204,7 @@ def _patch_seed(workflow: dict[str, Any], seed: int) -> None:
 def _prepare_workflow(
     template: Path,
     *,
+    preset: str,
     prompt: str,
     negative: str,
     width: int,
@@ -149,7 +229,7 @@ def _prepare_workflow(
 
     generated_dir = template.parent / ".generated"
     generated_dir.mkdir(exist_ok=True)
-    out_path = generated_dir / f"run-{seed}.json"
+    out_path = generated_dir / f"{preset}-run-{seed}.json"
     out_path.write_text(json.dumps(workflow, indent=2), encoding="utf-8")
     return out_path
 
@@ -203,6 +283,7 @@ def _resolve_options(args: argparse.Namespace, root: Path) -> tuple[Path, int | 
 
     workflow_path = _prepare_workflow(
         template,
+        preset=args.preset,
         prompt=prompt,
         negative=negative,
         width=width,

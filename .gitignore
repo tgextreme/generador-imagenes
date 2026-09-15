@@ -8,3 +8,10 @@ override.txt
 requirements.compiled
 workflows/.generated/
 
+# Configs MCP generadas con rutas locales de esta maquina.
+.cursor/mcp.json
+.mcp.json
+.codex/
+.pytest_cache/
+.env
+

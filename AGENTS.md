@@ -30,6 +30,10 @@ Auxiliares: `check-setup.cmd`, `test-mcp.cmd` (e2e MCP), `stop-comfy.cmd`.
 | Preset | Tipo | Salida |
 |--------|------|--------|
 | `miravet` | Workflow fijo 16:9 | `ComfyUI/output/miravet/` |
+| `miravet-environment` | Plantilla paisaje Miravet | `ComfyUI/output/gamedev/miravet/environment/` |
+| `miravet-npc` | Retrato Arnau / guardia | `ComfyUI/output/gamedev/miravet/npc/` |
+| `miravet-prop` | Puerta, cofre, objeto | `ComfyUI/output/gamedev/miravet/prop/` |
+| `miravet-stealth-ui` | Icono HUD sigilo | `ComfyUI/output/gamedev/miravet/stealth-ui/` |
 | `smoke` | Prueba 512×512 | `ComfyUI/output/smoke-test/` |
 | `pixel-sprite` | Plantilla gamedev | `ComfyUI/output/gamedev/pixel-sprite/` |
 | `isometric-prop` | Plantilla gamedev | `ComfyUI/output/gamedev/isometric/` |

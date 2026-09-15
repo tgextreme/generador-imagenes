@@ -97,6 +97,30 @@ def test_resolve_options_builds_gamedev_preset(root: Path) -> None:
     assert "health potion" in payload["6"]["inputs"]["text"]
 
 
+def test_resolve_options_builds_miravet_npc_preset(root: Path) -> None:
+    args = argparse.Namespace(
+        workflow=None,
+        preset="miravet-npc",
+        use_template=False,
+        seed=1307,
+        prompt=None,
+        negative=None,
+        width=None,
+        height=None,
+        steps=None,
+        prefix=None,
+        template=Path("workflows/sdxl-template.json"),
+    )
+
+    workflow_path, seed = generate._resolve_options(args, root)
+
+    assert seed == 1307
+    payload = json.loads(workflow_path.read_text(encoding="utf-8"))
+    assert payload["5"]["inputs"]["width"] == 832
+    assert "Arnau de Rocafort" in payload["6"]["inputs"]["text"]
+    assert payload["9"]["inputs"]["filename_prefix"] == "gamedev/miravet/npc"
+
+
 def test_resolve_project_path_relative_to_root(root: Path) -> None:
     resolved = resolve_project_path(Path("workflows/sdxl-template.json"), root)
     assert resolved == root / "workflows" / "sdxl-template.json"
