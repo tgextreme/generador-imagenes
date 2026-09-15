@@ -19,14 +19,25 @@ Proyecto en `generador-imagenes`: wrapper Windows con ComfyUI v0.35.2, SDXL Base
 
 ## Generar SDXL
 
-**Desde CLI (reproducible):**
+**Menu interactivo (sin flags):**
 
 ```powershell
-.\generate.cmd --list-presets
-.\generate.cmd --preset miravet
-.\generate.cmd --preset pixel-sprite --prompt "pixel art goblin archer side view"
-.\generate.cmd --seed 42 --width 1024 --height 1024
+.\imagen-menu.cmd
 ```
+
+**Componer prompt (recomendado):**
+
+```powershell
+.\imagen.cmd --list-estilos
+.\imagen.cmd -s "goblin archer" -e pixel-art -f cuadrado -a miravet
+.\imagen.cmd -s "Arnau de Rocafort" -e retrato -f retrato -a miravet --animo "cauteloso"
+.\imagen.cmd -s "castillo" -e cinematico -f 16:9 --dry-run
+.\imagen.cmd -s "Arnau en corredor" -e miravet -f 16:9 -a miravet --escena sigilo
+.\imagen.cmd -s "caballero bloqueando" -e cinematico -a miravet --escena combate
+.\imagen-miravet-pack.cmd
+```
+
+**Presets fijos (`generate.cmd`):**
 
 **Desde MCP (Cursor):**
 
@@ -50,6 +61,8 @@ Salida: `ComfyUI/output/<prefijo>/`
 | `miravet-prop` | 1024x1024 | Puerta, cofre, objeto |
 | `miravet-stealth-ui` | 1024x1024 | Icono ojo/sospecha HUD |
 | `smoke` | 512x512 | Prueba rapida |
+
+Escenas en `imagen.cmd` (`--escena`): `sigilo`, `combate` — capa extra de prompt y carpeta `stealth/` o `combate/`.
 
 ## Dos venvs
 

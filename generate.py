@@ -176,6 +176,57 @@ PRESETS: dict[str, dict[str, Any]] = {
         "steps": 22,
         "prefix": "gamedev/miravet/stealth-ui",
     },
+    "miravet-guard": {
+        "prompt": (
+            "dialogue portrait bust of a templar guard, white mantle with red cross, "
+            "chainmail coif, stern suspicious face, torchlit stone corridor bokeh, "
+            "painterly digital illustration, Sombras de Miravet stealth game NPC "
+            "portrait, shoulders and head, historical realism 1307, single face centered"
+        ),
+        "negative": (
+            "full body, wide shot, glowing magic, anime, cartoon, blurry, low quality, "
+            "watermark, text, logo, multiple faces, cropped head, deformed, ugly, "
+            "photograph, fantasy plate armor, oversaturated"
+        ),
+        "width": 832,
+        "height": 1216,
+        "steps": 24,
+        "prefix": "gamedev/miravet/guard",
+    },
+    "miravet-tortosa": {
+        "prompt": (
+            "cinematic wide shot of medieval Tortosa river port on the Ebro, stone quay, "
+            "wooden boats, walled city in background, Crown of Aragon 14th century, "
+            "muted earth tones, overcast dramatic sky, painterly environment concept art, "
+            "compact game level vista, Sombras de Miravet, no modern elements"
+        ),
+        "negative": (
+            "blurry, low quality, watermark, text, logo, modern buildings, cars, "
+            "anachronistic objects, cartoon, anime, oversaturated, fantasy magic, "
+            "deformed architecture, ugly, photograph"
+        ),
+        "width": 1344,
+        "height": 768,
+        "steps": 28,
+        "prefix": "gamedev/miravet/tortosa",
+    },
+    "miravet-logo": {
+        "prompt": (
+            "game logo symbol mark, stylized templar red cross integrated with castle "
+            "silhouette on hill, dark moody background, legible at small size, medieval "
+            "historical drama Sombras de Miravet, minimal high contrast emblem, "
+            "no text, no letters, centered composition"
+        ),
+        "negative": (
+            "readable text, letters, words, watermark, blurry, low quality, photorealistic, "
+            "complex scene, multiple logos, busy background, neon colors, cartoon, "
+            "oversaturated, deformed"
+        ),
+        "width": 1024,
+        "height": 1024,
+        "steps": 26,
+        "prefix": "gamedev/miravet/logo",
+    },
 }
 
 

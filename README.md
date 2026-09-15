@@ -85,6 +85,11 @@ Presets **Sombras de Miravet** (1307, sigilo, documentos, Ebro):
 | `miravet-npc` | Retrato Arnau / NPC | `ComfyUI/output/gamedev/miravet/npc/` |
 | `miravet-prop` | Puerta, cofre, objeto | `ComfyUI/output/gamedev/miravet/prop/` |
 | `miravet-stealth-ui` | Icono HUD sigilo | `ComfyUI/output/gamedev/miravet/stealth-ui/` |
+| `miravet-guard` | Retrato guardia templario | `ComfyUI/output/gamedev/miravet/guard/` |
+| `miravet-tortosa` | Puerto fluvial Tortosa 16:9 | `ComfyUI/output/gamedev/miravet/tortosa/` |
+| `miravet-logo` | Emblema del juego | `ComfyUI/output/gamedev/miravet/logo/` |
+
+Via `imagen.cmd`: `-e logo -a miravet`, `-a tortosa`, `-a monasterio`, `-e acuarela`
 
 ```powershell
 .\generate.cmd
@@ -94,6 +99,22 @@ Presets **Sombras de Miravet** (1307, sigilo, documentos, Ebro):
 .\generate.cmd --preset smoke
 .\generate.cmd --seed 12345
 .\generate.cmd --workflow .\workflows\sdxl-miravet-16x9.json
+```
+
+Pack completo Sombras de Miravet:
+
+```powershell
+.\generate-miravet-pack.cmd
+.\generate-miravet-pack.cmd 4242
+```
+
+Catalogo de assets: `ASSETS-MIRAVET.md`.
+
+Pack completo via compositor:
+
+```powershell
+.\imagen-miravet-pack.cmd
+.\imagen-miravet-pack.cmd 4242
 ```
 
 Las imagenes quedan en `ComfyUI/output/<prefijo>/`.
@@ -132,6 +153,49 @@ Tests unitarios (sin GPU):
 Incluye validacion de workflows SDXL, presets y configuracion MCP.
 
 Documentacion para agentes: `AGENTS.md`. Skill del proyecto: `@generador-imagenes-local`.
+
+## Menu interactivo (`imagen-menu.cmd`) — recomendado
+
+Sin memorizar flags: elige opciones con numeros en la consola.
+
+```powershell
+.\imagen-menu.cmd
+```
+
+El asistente pregunta paso a paso:
+
+1. Sujeto (texto libre o atajo del pack Miravet)
+2. Estilo (`pixel-art`, `retrato`, `miravet`, `acuarela`, `logo`, …)
+3. Ambientacion (`miravet`, `tortosa`, `monasterio`, `neutro`)
+4. Escena opcional (`sigilo`, `combate`)
+5. Forma / resolucion (o automatica)
+6. Animo, paleta, semilla (opcionales)
+
+Tambien incluye **Pack completo Miravet** y **Ver catalogo** en el menu principal.
+Antes de generar muestra el prompt ensamblado y pide confirmacion.
+
+## Componer imagenes (`imagen.cmd`)
+
+CLI en espanol que ensambla el prompt desde partes (estilo, forma, ambientacion):
+
+```powershell
+.\imagen.cmd --list-estilos
+.\imagen.cmd --sujeto "goblin archer" --estilo pixel-art --forma cuadrado
+.\imagen.cmd -s "Arnau de Rocafort" -e retrato -f retrato --ambientacion miravet --animo "cauteloso"
+.\imagen.cmd -s "castillo al atardecer" --estilo cinematico --forma 16:9 --dry-run
+```
+
+| Parametro | Alias EN | Ejemplo |
+|---|---|---|
+| `--sujeto` | `--subject` | `"goblin archer"` |
+| `--estilo` | `--style` | `pixel-art`, `retrato`, `miravet`, `isometrico`, `icono-ui`, `cinematico`, `prop`, `acuarela`, `logo` |
+| `--forma` | `--form` | `cuadrado`, `retrato`, `panoramico`, `16:9`, `isometrico` |
+| `--ambientacion` | `--setting` | `neutro`, `miravet`, `tortosa`, `monasterio` |
+| `--escena` | — | `sigilo`, `combate` |
+| `--paleta` | — | `"ocres y rojo templario"` |
+| `--animo` | `--mood` | `"tenso y sombrio"` |
+| `--semilla` | `--seed` | `1307` |
+| `--dry-run` | — | muestra prompt sin generar |
 
 La configuracion de Codex esta en `.codex/config.toml`, la de Cursor en `.cursor/mcp.json` y la de Claude Code en `.mcp.json`.
 

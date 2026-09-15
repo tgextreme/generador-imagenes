@@ -20,6 +20,9 @@ No mezclar dependencias entre venvs. Tras clonar: `.\setup.cmd`.
 | `setup.cmd` | Crea `.venv`, instala ComfyUI v0.35.2, descarga SDXL, registra MCP |
 | `start-comfy.cmd` | Arranca ComfyUI (terminal abierta, `:8188`) |
 | `generate.cmd` | Genera vía MCP stdio con presets SDXL |
+| `imagen.cmd` | Compositor CLI en español (estilo, forma, ambientación, escena) |
+| `imagen-menu.cmd` | **Menú interactivo** — elige opciones sin escribir flags |
+| `imagen-miravet-pack.cmd` | Pack completo Miravet via `imagen.cmd` |
 | `test.cmd` | Tests unitarios (pytest, sin GPU) |
 | `register-cursor-mcp.cmd` | Regenera configs MCP tras mover el proyecto |
 
