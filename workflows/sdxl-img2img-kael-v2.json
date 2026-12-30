@@ -1,0 +1,64 @@
+{
+  "3": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 20330211,
+      "steps": 32,
+      "cfg": 6.8,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.58,
+      "model": ["4", 0],
+      "positive": ["6", 0],
+      "negative": ["7", 0],
+      "latent_image": ["10", 0]
+    }
+  },
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "sd_xl_base_1.0.safetensors"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "visual novel portrait bust, KEEP same male face structure and messy dark wavy hair, adult man ~28, VIVID GREEN IRIS eyes, thin pale scar across left cheek clearly visible, light stubble, nervous intense look, dark teal high collar jacket, handheld analog walkie-talkie radio with antenna held near chest / hanging from neck strap, semi-realistic painterly digital art, cyan magenta neon rim, blurred night city, dignified adult no sexualization",
+      "clip": ["4", 1]
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "blurry, low quality, watermark, text, logo, deformed, sexualized, anime, chibi, LED eyes, grey eyes, blue eyes, brown eyes, no scar, missing scar, no radio, different person, cartoon villain, child, purple glow",
+      "clip": ["4", 1]
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["3", 0],
+      "vae": ["4", 2]
+    }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "el_ultimo_apagon/kael_canon_v2",
+      "images": ["8", 0]
+    }
+  },
+  "10": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": ["11", 0],
+      "vae": ["4", 2]
+    }
+  },
+  "11": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "kael.png"
+    }
+  }
+}

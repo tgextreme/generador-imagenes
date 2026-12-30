@@ -286,6 +286,38 @@ def run_imagen(argv: list[str], root: Path) -> int:
     return subprocess.call(cmd)
 
 
+def run_asset_3d(root: Path, input_fn: Callable[[str], str] = input) -> int:
+    from mesh_pipeline import TIPO_HINTS, format_status, pipeline_status
+
+    print("\n=== Asset 3D (GLB) ===")
+    print(format_status(pipeline_status(root)))
+    sujeto = _read_line("\nDescribe el asset 3D: ", input_fn)
+    if not sujeto:
+        print("Cancelado: hace falta un sujeto.")
+        return 0
+    tipo = pick_from_menu(
+        "Tipo de asset",
+        [(key, key) for key in TIPO_HINTS],
+        default_key="prop",
+        input_fn=input_fn,
+    )
+    extra = _read_line("Detalle extra (Enter = omitir): ", input_fn)
+    seed_raw = _read_line("Semilla fija (Enter = aleatoria): ", input_fn)
+    python = root / ".venv" / "Scripts" / "python.exe"
+    script = root / "generar_3d.py"
+    argv = [str(python), str(script), "--sujeto", sujeto, "--tipo", tipo or "prop"]
+    if extra:
+        argv.extend(["--extra", extra])
+    if seed_raw.isdigit():
+        argv.extend(["--semilla", seed_raw])
+    print("\n>>> " + " ".join(f'"{part}"' if " " in part else part for part in argv))
+    confirm = _read_line("Generar ahora? [S]i / [n]o: ", input_fn).lower()
+    if confirm in ("n", "no"):
+        print("Cancelado.")
+        return 0
+    return subprocess.call(argv)
+
+
 def run_pack(root: Path, input_fn: Callable[[str], str] = input) -> int:
     seed_raw = _read_line("Semilla para todo el pack (Enter = 1307): ", input_fn)
     seed = seed_raw if seed_raw.isdigit() else "1307"
@@ -300,11 +332,12 @@ def main_menu(input_fn: Callable[[str], str] = input) -> int:
 
     while True:
         print("\n========================================")
-        print("  Generador de imagenes SDXL (menu)")
+        print("  Generador de imagenes SDXL y assets 3D")
         print("========================================")
         print("  1. Nueva imagen (asistente paso a paso)")
         print("  2. Pack completo Miravet")
         print("  3. Ver catalogo de estilos y opciones")
+        print("  4. Asset 3D (GLB)")
         print("  0. Salir")
 
         choice = _read_line("\nOpcion: ", input_fn)
@@ -326,6 +359,11 @@ def main_menu(input_fn: Callable[[str], str] = input) -> int:
             from prompt_builder import list_styles
 
             list_styles()
+            continue
+        if choice == "4":
+            code = run_asset_3d(root, input_fn)
+            if code != 0:
+                return code
             continue
         print("Opcion no valida.")
 

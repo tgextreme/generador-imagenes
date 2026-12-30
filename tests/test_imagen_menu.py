@@ -59,6 +59,14 @@ def test_pick_from_menu_number() -> None:
     assert picked == "b"
 
 
+def test_run_asset_3d_cancels_without_subject(tmp_path) -> None:
+    from imagen_menu import run_asset_3d
+
+    answers = iter([""])
+    code = run_asset_3d(tmp_path, input_fn=lambda _: next(answers))
+    assert code == 0
+
+
 def test_pick_from_menu_skip() -> None:
     picked = pick_from_menu(
         "Escena",

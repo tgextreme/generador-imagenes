@@ -64,6 +64,27 @@ Para probar tambien el protocolo MCP de extremo a extremo, con ComfyUI arrancado
 Anade `--generate` para ejecutar el workflow de prueba SDXL y crear una imagen en `ComfyUI/output/smoke-test/`.
 Anade `--launch` para probar que el MCP puede arrancar ComfyUI en segundo plano.
 
+## Assets 3D
+
+Instala una sola vez los modelos y nodos 3D (varios GB):
+
+```powershell
+.\setup-3d.cmd
+```
+
+Reinicia ComfyUI y genera un GLB:
+
+```powershell
+.\generar-3d.cmd --estado
+.\generar-3d.cmd --sujeto "cofre de madera medieval"
+.\generar-3d.cmd -s "robot de carga" -t personaje --semilla 42
+.\generar-3d.cmd --imagen .\ref.png --sin-textura
+```
+
+El flujo es: imagen de concepto SDXL, malla Hunyuan3D 2.1, textura GameAsset-Tex-4B y optimizacion con Blender. El GLB final queda en `ComfyUI/output/gamedev/3d/final/`. En el menu (`.\imagen-menu.cmd`) usa la opcion **Asset 3D (GLB)**.
+
+Hunyuan3D 2.1 genera geometria; GameAsset-Tex-4B pinta la malla. UltraTex (nodos de textura) es GPL-3.0.
+
 ## Generar imagenes
 
 Presets incluidos:
@@ -162,7 +183,9 @@ Sin memorizar flags: elige opciones con numeros en la consola.
 .\imagen-menu.cmd
 ```
 
-El asistente pregunta paso a paso:
+Incluye la opcion **Asset 3D (GLB)** para props, personajes, edificios, vehiculos y armas.
+
+El asistente de imagen pregunta paso a paso:
 
 1. Sujeto (texto libre o atajo del pack Miravet)
 2. Estilo (`pixel-art`, `retrato`, `miravet`, `acuarela`, `logo`, …)

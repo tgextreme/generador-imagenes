@@ -53,6 +53,13 @@ foreach ($workflow in $workflows) {
 }
 Write-Host "Workflows SDXL: OK"
 
+$hy3d = Join-Path $projectRoot "workflows\hy3d-v21-api.json"
+if (-not (Test-Path -LiteralPath $hy3d)) {
+    throw "Falta workflow 3D: $hy3d"
+}
+Write-Host "Workflow Hunyuan3D: OK"
+& $mcpPython (Join-Path $projectRoot "generar_3d.py") --estado
+
 Write-Host "Probando handshake MCP..."
 & $mcpPython (Join-Path $projectRoot "test-mcp.py")
 if ($LASTEXITCODE -ne 0) {

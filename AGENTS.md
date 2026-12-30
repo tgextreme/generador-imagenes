@@ -23,6 +23,8 @@ No mezclar dependencias entre venvs. Tras clonar: `.\setup.cmd`.
 | `imagen.cmd` | Compositor CLI en español (estilo, forma, ambientación, escena) |
 | `imagen-menu.cmd` | **Menú interactivo** — elige opciones sin escribir flags |
 | `imagen-miravet-pack.cmd` | Pack completo Miravet via `imagen.cmd` |
+| `setup-3d.cmd` | Descarga Hunyuan3D 2.1, FLUX.2 Klein 4B y GameAsset-Tex-4B |
+| `generar-3d.cmd` | Genera un asset 3D GLB (concepto SDXL + malla + textura) |
 | `test.cmd` | Tests unitarios (pytest, sin GPU) |
 | `register-cursor-mcp.cmd` | Regenera configs MCP tras mover el proyecto |
 
@@ -51,9 +53,22 @@ Auxiliares: `check-setup.cmd`, `test-mcp.cmd` (e2e MCP), `stop-comfy.cmd`.
 
 Workflows en `workflows/sdxl-*.json`. Plantilla base: `workflows/sdxl-template.json`.
 
+## Assets 3D
+
+Hunyuan3D 2.1 (nativo en ComfyUI) genera la malla. GameAsset-Tex-4B aplica textura 2K. Blender exporta GLB.
+
+```powershell
+.\setup-3d.cmd
+.\generar-3d.cmd --estado
+.\generar-3d.cmd --sujeto "cofre de madera medieval"
+.\generar-3d.cmd --imagen ComfyUI\output\gamedev\3d\concepto\foo.png --sin-textura
+```
+
+Salida final: `ComfyUI/output/gamedev/3d/final/`. Tras `setup-3d.cmd`, reinicia ComfyUI para cargar los nodos nuevos.
+
 ## Carpeta de salida
 
-Todas las imágenes: **`ComfyUI/output/<prefijo>/`**.
+Todas las imágenes: **`ComfyUI/output/<prefijo>/`**. Los GLB 3D: **`ComfyUI/output/gamedev/3d/`**.
 
 ## MCP (servidor `comfy-mcp`)
 

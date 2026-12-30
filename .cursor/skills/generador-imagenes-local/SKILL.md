@@ -3,13 +3,18 @@ name: generador-imagenes-local
 description: >-
   Generador local de imagenes SDXL con ComfyUI y comfy-mcp en Windows. Usar al
   generar assets, sprites, retratos, props isometricos, escenas o comprobar
-  ComfyUI/MCP en el proyecto generador-imagenes. Invocar con @generador-imagenes-local.
+  ComfyUI/MCP en el proyecto generador-imagenes. Invocar con @generador-imagenes-local
+  o @generador-imagenes-mcp. Copia global: ~/.cursor/skills/generador-imagenes-local/
 ---
 # Generador local ComfyUI + MCP
 
 ## Cuando usar este skill
 
 Proyecto en `generador-imagenes`: wrapper Windows con ComfyUI v0.35.2, SDXL Base 1.0 y MCP `comfy-mcp`.
+
+**Agente global:** `~/.cursor/agents/generador-imagenes-mcp.md`  
+**Skill global:** `~/.cursor/skills/generador-imagenes-local/SKILL.md`  
+**MCP:** registrado en `~/.cursor/mcp.json` (junto a `ollama-local`).
 
 ## Pre-vuelo obligatorio
 
@@ -46,6 +51,17 @@ Proyecto en `generador-imagenes`: wrapper Windows con ComfyUI v0.35.2, SDXL Base
 3. **No** usar `generate_image` para SDXL (es SD1.5)
 
 Salida: `ComfyUI/output/<prefijo>/`
+
+## Assets 3D
+
+```powershell
+.\setup-3d.cmd
+.\generar-3d.cmd --estado
+.\generar-3d.cmd --sujeto "cofre de madera medieval"
+.\imagen-menu.cmd
+```
+
+Salida GLB: `ComfyUI/output/gamedev/3d/final/`. Tras instalar nodos 3D, reinicia ComfyUI.
 
 ## Presets gamedev
 

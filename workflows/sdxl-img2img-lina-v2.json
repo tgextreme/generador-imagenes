@@ -1,0 +1,64 @@
+{
+  "3": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 20330107,
+      "steps": 32,
+      "cfg": 6.5,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.52,
+      "model": ["4", 0],
+      "positive": ["6", 0],
+      "negative": ["7", 0],
+      "latent_image": ["10", 0]
+    }
+  },
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "sd_xl_base_1.0.safetensors"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "visual novel portrait bust of adult woman ~30, KEEP same face bone structure and bangs, dark black hair with a PROMINENT clear bright red hair streak (mecha roja) running through the dark hair near the temple and fringe, vivid crimson red strand clearly visible against black hair, firm determined gaze, light blue eyes, practical dark high-collar technical jacket, semi-realistic painterly illustration, cyan and magenta neon rim light, blurred night bokeh, dignified adult, no sexualization",
+      "clip": ["4", 1]
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "blurry, low quality, watermark, text, logo, deformed, sexualized, nsfw, anime, chibi, LED eyes, different person, blonde hair, all-red hair, no red streak, missing red streak, purple glow template, child",
+      "clip": ["4", 1]
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["3", 0],
+      "vae": ["4", 2]
+    }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "el_ultimo_apagon/lina_canon_v2",
+      "images": ["8", 0]
+    }
+  },
+  "10": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": ["11", 0],
+      "vae": ["4", 2]
+    }
+  },
+  "11": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "lina.png"
+    }
+  }
+}
