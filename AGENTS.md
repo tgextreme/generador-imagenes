@@ -23,7 +23,7 @@ No mezclar dependencias entre venvs. Tras clonar: `.\setup.cmd`.
 | `imagen.cmd` | Compositor CLI en español (estilo, forma, ambientación, escena) |
 | `imagen-menu.cmd` | **Menú interactivo** — elige opciones sin escribir flags |
 | `imagen-miravet-pack.cmd` | Pack completo Miravet via `imagen.cmd` |
-| `setup-3d.cmd` | Descarga Hunyuan3D 2.1, FLUX.2 Klein 4B y GameAsset-Tex-4B |
+| `setup-3d.cmd` | Descarga Hunyuan3D-2, Hunyuan3D 2.1, FLUX.2 Klein 4B y GameAsset-Tex-4B |
 | `generar-3d.cmd` | Genera un asset 3D GLB (concepto SDXL + malla + textura) |
 | `test.cmd` | Tests unitarios (pytest, sin GPU) |
 | `register-cursor-mcp.cmd` | Regenera configs MCP tras mover el proyecto |
@@ -55,16 +55,21 @@ Workflows en `workflows/sdxl-*.json`. Plantilla base: `workflows/sdxl-template.j
 
 ## Assets 3D
 
-Hunyuan3D 2.1 (nativo en ComfyUI) genera la malla. GameAsset-Tex-4B aplica textura 2K. Blender exporta GLB.
+Hunyuan3D-2 y Hunyuan3D 2.1 (nativos en ComfyUI) generan la malla. GameAsset-Tex-4B aplica albedo 2K (o 1024). Blender exporta GLB conservando UV, materiales e imagenes embebidas. Por defecto se usa 2.1 si esta instalado.
 
 ```powershell
 .\setup-3d.cmd
 .\generar-3d.cmd --estado
 .\generar-3d.cmd --sujeto "cofre de madera medieval"
+.\generar-3d.cmd --modelo 2.0 --sujeto "cofre de madera medieval"
 .\generar-3d.cmd --imagen ComfyUI\output\gamedev\3d\concepto\foo.png --sin-textura
+.\generar-3d.cmd --sujeto "cofre de madera medieval" --textura-res 1024
+.\generar-3d.cmd --solo-texturas --malla ComfyUI\output\gamedev\3d\final\asset.glb
+.\generar-3d.cmd --solo-optimizar --malla ComfyUI\output\gamedev\3d\final\asset.glb
+.\generar-3d.cmd --sujeto "cofre de madera medieval" --altura 0.8
 ```
 
-Salida final: `ComfyUI/output/gamedev/3d/final/`. Tras `setup-3d.cmd`, reinicia ComfyUI para cargar los nodos nuevos.
+Salida final: `ComfyUI/output/gamedev/3d/final/` con sidecar `<asset>.qa.json` y mapas en `<asset>_textures/`. El albedo de IA no es PBR completo. Blender deja el prop centrado en XZ y apoyado en Y=0. QA: materiales, textura embebida, UV, resolucion, triangulos, dimensiones, colision de caja, manifiesto y previews. Tras `setup-3d.cmd`, reinicia ComfyUI para cargar los nodos nuevos. Arquitectura: `docs/ARQUITECTURA_3D.md`.
 
 ## Carpeta de salida
 

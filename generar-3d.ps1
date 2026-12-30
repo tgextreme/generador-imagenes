@@ -8,5 +8,6 @@ if (-not (Test-Path -LiteralPath $python)) {
     throw "Falta .venv. Ejecuta .\setup.cmd primero."
 }
 
-& $python $script @args
+$env:PYTHONUNBUFFERED = "1"
+& $python -u $script @args
 exit $LASTEXITCODE

@@ -346,45 +346,62 @@ def _resolve_options(args: argparse.Namespace, root: Path) -> tuple[Path, int | 
     return workflow_path, seed
 
 
+def unwrap_exception(exc: BaseException) -> BaseException:
+    current: BaseException = exc
+    while isinstance(current, BaseExceptionGroup) and current.exceptions:
+        current = current.exceptions[0]
+    return current
+
+
 async def generate(workflow: Path, *, timeout_seconds: float) -> dict:
     server = mcp_server_params()
 
-    async with stdio_client(server) as (read_stream, write_stream):
-        async with ClientSession(read_stream, write_stream) as session:
-            await session.initialize()
+    try:
+        async with stdio_client(server) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as session:
+                await session.initialize()
 
-            info = await session.call_tool("server_info", {})
-            if info.is_error:
-                raise RuntimeError(f"server_info fallo: {tool_text(info)}")
-            payload = tool_text(info)
-            if '"running": false' in payload or '"running":false' in payload:
-                raise RuntimeError(
-                    "ComfyUI no esta arrancado. Ejecuta .\\start-comfy.cmd primero."
+                info = await session.call_tool("server_info", {})
+                if info.is_error:
+                    raise RuntimeError(f"server_info fallo: {tool_text(info)}")
+                payload = tool_text(info)
+                if '"running": false' in payload or '"running":false' in payload:
+                    raise RuntimeError(
+                        "ComfyUI no esta arrancado. Ejecuta .\\start-comfy.cmd primero."
+                    )
+
+                validation = await session.call_tool(
+                    "validate_workflow",
+                    {"workflow_path": str(workflow.resolve())},
                 )
+                if validation.is_error:
+                    raise RuntimeError(f"Validacion fallida: {tool_text(validation)}")
 
-            validation = await session.call_tool(
-                "validate_workflow",
-                {"workflow_path": str(workflow.resolve())},
-            )
-            if validation.is_error:
-                raise RuntimeError(f"Validacion fallida: {tool_text(validation)}")
+                result = await session.call_tool(
+                    "run_workflow",
+                    {
+                        "workflow_path": str(workflow.resolve()),
+                        "wait": True,
+                        "timeout_seconds": timeout_seconds,
+                    },
+                )
+                if result.is_error:
+                    detail = tool_text(result)
+                    structured = getattr(result, "structuredContent", None) or getattr(result, "structured_content", None)
+                    if structured:
+                        detail = f"{detail}\n{structured}"
+                    raise RuntimeError(f"Generacion fallida: {detail}")
 
-            result = await session.call_tool(
-                "run_workflow",
-                {
-                    "workflow_path": str(workflow.resolve()),
-                    "wait": True,
-                    "timeout_seconds": timeout_seconds,
-                },
-            )
-            if result.is_error:
-                raise RuntimeError(f"Generacion fallida: {tool_text(result)}")
-
-            payload = tool_text(result)
-            try:
-                return json.loads(payload)
-            except json.JSONDecodeError:
-                return {"raw": payload}
+                payload = tool_text(result)
+                try:
+                    return json.loads(payload)
+                except json.JSONDecodeError:
+                    return {"raw": payload}
+    except BaseExceptionGroup as group:
+        inner = unwrap_exception(group)
+        if isinstance(inner, RuntimeError):
+            raise inner from None
+        raise RuntimeError(str(inner)) from None
 
 
 def _parse_args() -> argparse.Namespace:
@@ -490,5 +507,7 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         raise SystemExit(130) from None
-    except ValueError as exc:
+    except BaseExceptionGroup as group:
+        raise SystemExit(str(unwrap_exception(group))) from None
+    except (ValueError, RuntimeError) as exc:
         raise SystemExit(str(exc)) from None

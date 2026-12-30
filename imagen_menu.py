@@ -302,12 +302,35 @@ def run_asset_3d(root: Path, input_fn: Callable[[str], str] = input) -> int:
         input_fn=input_fn,
     )
     extra = _read_line("Detalle extra (Enter = omitir): ", input_fn)
+    modelo = pick_from_menu(
+        "Modelo de malla",
+        [
+            ("auto", "Automatico (2.1 si esta instalado)"),
+            ("2.0", "Hunyuan3D-2 — mas ligero, ~6 GB VRAM"),
+            ("2.1", "Hunyuan3D 2.1 — geometria mas reciente"),
+        ],
+        default_key="auto",
+        input_fn=input_fn,
+    )
+    textura = pick_from_menu(
+        "Textura",
+        [
+            ("si", "Si — GameAsset-Tex-4B (albedo 2K; no es PBR completo)"),
+            ("no", "No — malla sin textura"),
+        ],
+        default_key="si",
+        input_fn=input_fn,
+    )
     seed_raw = _read_line("Semilla fija (Enter = aleatoria): ", input_fn)
     python = root / ".venv" / "Scripts" / "python.exe"
     script = root / "generar_3d.py"
     argv = [str(python), str(script), "--sujeto", sujeto, "--tipo", tipo or "prop"]
+    if modelo and modelo != "auto":
+        argv.extend(["--modelo", modelo])
     if extra:
         argv.extend(["--extra", extra])
+    if textura == "no":
+        argv.append("--sin-textura")
     if seed_raw.isdigit():
         argv.extend(["--semilla", seed_raw])
     print("\n>>> " + " ".join(f'"{part}"' if " " in part else part for part in argv))

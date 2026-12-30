@@ -1,6 +1,6 @@
 {
-  "last_node_id": 13,
-  "last_link_id": 13,
+  "last_node_id": 14,
+  "last_link_id": 14,
   "nodes": [
     {
       "id": 1,
@@ -66,7 +66,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "MODEL", "type": "MODEL", "links": [5] }
+        { "name": "MODEL", "type": "MODEL", "links": [14] }
       ],
       "properties": { "Node name for S&R": "UNETLoader" },
       "widgets_values": [
@@ -204,8 +204,7 @@
       "properties": { "Node name for S&R": "UTXFastSurfaceTextureBaker" },
       "widgets_values": [
         2048,
-        "surface_fill",
-        "sharp_anchor_v2",
+        "Quality",
         "auto"
       ]
     },
@@ -274,6 +273,22 @@
       "widgets_values": [
         "GameAsset-Tex-4B (Apache-2.0) Quick Tips:\n- 12 GB GPUs (RTX 3060/4070): set UNETLoader weight_dtype to fp8_e4m3fn (8.29 GB peak VRAM) and keep tiled_decode=true.\n- 16+ GB GPUs (RTX 3090/A6000/4080/4090/5090): leave weight_dtype on default BF16 (11.90 GB peak VRAM, 20-40% faster in stock ComfyUI).\n- Use a transparent PNG in LoadImage (mask_polarity=background). If you connect BiRefNet, switch mask_polarity to foreground.\n- Both PEFT (adapter_model.safetensors) and ComfyUI (gameasset_tex_4b_lora_comfy.safetensors) LoRAs work automatically.\n- Weights: https://huggingface.co/GameAsset-dev/GameAsset-Tex-4B | Code: https://github.com/studie-tech/GameAsset-Tex-4B"
       ]
+    },
+    {
+      "id": 14,
+      "type": "Generador3DCompatPatch",
+      "pos": [790, 260],
+      "size": [280, 58],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        { "name": "model", "type": "MODEL", "link": 14 }
+      ],
+      "outputs": [
+        { "name": "MODEL", "type": "MODEL", "links": [5] }
+      ],
+      "properties": { "Node name for S&R": "Generador3DCompatPatch" }
     }
   ],
   "links": [
@@ -281,7 +296,8 @@
     [2, 2, 0, 7, 0, "MESH"],
     [3, 3, 0, 7, 1, "IMAGE"],
     [4, 3, 1, 7, 2, "MASK"],
-    [5, 4, 0, 8, 1, "MODEL"],
+    [5, 14, 0, 8, 1, "MODEL"],
+    [14, 4, 0, 14, 0, "MODEL"],
     [6, 5, 0, 8, 2, "VAE"],
     [7, 6, 0, 8, 3, "CONDITIONING"],
     [8, 7, 0, 8, 0, "UTX_PREPARED_SOURCE_V23"],

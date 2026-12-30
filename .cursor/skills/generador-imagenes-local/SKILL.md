@@ -58,10 +58,14 @@ Salida: `ComfyUI/output/<prefijo>/`
 .\setup-3d.cmd
 .\generar-3d.cmd --estado
 .\generar-3d.cmd --sujeto "cofre de madera medieval"
+.\generar-3d.cmd --modelo 2.0 --sujeto "cofre de madera medieval"
+.\generar-3d.cmd --sujeto "cofre de madera medieval" --textura-res 1024
+.\generar-3d.cmd --solo-texturas --malla ComfyUI\output\gamedev\3d\final\asset.glb
+.\generar-3d.cmd --solo-optimizar --malla ComfyUI\output\gamedev\3d\final\asset.glb
 .\imagen-menu.cmd
 ```
 
-Salida GLB: `ComfyUI/output/gamedev/3d/final/`. Tras instalar nodos 3D, reinicia ComfyUI.
+Salida GLB: `ComfyUI/output/gamedev/3d/final/`. Junto al GLB: `<asset>.qa.json`, `<asset>.manifest.json`, `<asset>.licenses.md`, `<asset>_textures/basecolor.png` y `<asset>_preview/`. GameAsset-Tex-4B pinta albedo (1024/2048); no es PBR completo. Blender apoya el prop en Y=0 y centra XZ. `--altura` fija metros. Si se pidio textura, el CLI falla cuando faltan materiales o imagen embebida. Tras instalar nodos 3D, reinicia ComfyUI. Ver `docs/ARQUITECTURA_3D.md`.
 
 ## Presets gamedev
 
