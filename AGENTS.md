@@ -25,6 +25,7 @@ No mezclar dependencias entre venvs. Tras clonar: `.\setup.cmd`.
 | `imagen-miravet-pack.cmd` | Pack completo Miravet via `imagen.cmd` |
 | `setup-3d.cmd` | Descarga Hunyuan3D-2, Hunyuan3D 2.1, FLUX.2 Klein 4B y GameAsset-Tex-4B |
 | `generar-3d.cmd` | Genera un asset 3D GLB (concepto SDXL + malla + textura) |
+| `godot-qa.cmd` | Importa un GLB en el proyecto QA de Godot 4 |
 | `test.cmd` | Tests unitarios (pytest, sin GPU) |
 | `register-cursor-mcp.cmd` | Regenera configs MCP tras mover el proyecto |
 
@@ -67,9 +68,12 @@ Hunyuan3D-2 y Hunyuan3D 2.1 (nativos en ComfyUI) generan la malla. GameAsset-Tex
 .\generar-3d.cmd --solo-texturas --malla ComfyUI\output\gamedev\3d\final\asset.glb
 .\generar-3d.cmd --solo-optimizar --malla ComfyUI\output\gamedev\3d\final\asset.glb
 .\generar-3d.cmd --sujeto "cofre de madera medieval" --altura 0.8
+.\generar-3d.cmd --validar-glb --malla ComfyUI\output\gamedev\3d\final\asset.glb
+.\generar-3d.cmd --lote lotes\props_miravet.json --dry-run
+.\godot-qa.cmd --malla ComfyUI\output\gamedev\3d\final\asset.glb
 ```
 
-Salida final: `ComfyUI/output/gamedev/3d/final/` con sidecar `<asset>.qa.json` y mapas en `<asset>_textures/`. El albedo de IA no es PBR completo. Blender deja el prop centrado en XZ y apoyado en Y=0. QA: materiales, textura embebida, UV, resolucion, triangulos, dimensiones, colision de caja, manifiesto y previews. Tras `setup-3d.cmd`, reinicia ComfyUI para cargar los nodos nuevos. Arquitectura: `docs/ARQUITECTURA_3D.md`.
+Salida final: `ComfyUI/output/gamedev/3d/final/` con sidecar `<asset>.qa.json` y mapas en `<asset>_textures/`. El albedo de IA no es PBR completo. Blender deja el prop centrado en XZ y apoyado en Y=0, y exporta LOD1/LOD2 y colision box/convex. Por defecto un prop mide 0.8 m. QA: materiales, textura embebida, UV, resolucion, triangulos, dimensiones, colision, manifiesto, previews, estructura glTF e importacion Godot. `--lote` genera varios props desde JSON. Tras `setup-3d.cmd`, reinicia ComfyUI para cargar los nodos nuevos. Arquitectura: `docs/ARQUITECTURA_3D.md`.
 
 ## Carpeta de salida
 

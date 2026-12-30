@@ -11,7 +11,13 @@ import sys
 from pathlib import Path
 
 import generate
-from glb_inspect import finalize_asset_sidecars, format_qa_summary
+from glb_inspect import (
+    finalize_asset_sidecars,
+    format_qa_summary,
+    inspect_glb,
+    record_review,
+    validate_glb_structure,
+)
 from mcp_utils import ensure_venv, project_root, resolve_project_path
 from mesh_pipeline import (
     DEFAULT_TEXTURE_RES,
@@ -20,7 +26,9 @@ from mesh_pipeline import (
     PipelineStatus,
     build_concept_prompt,
     copy_to_comfy_input,
+    export_game_sidecars_with_blender,
     extract_output_paths,
+    find_godot,
     format_status,
     hy3d_default_steps,
     hy3d_model_ready,
@@ -32,6 +40,8 @@ from mesh_pipeline import (
     prepare_hy3d_workflow,
     prepare_texture_workflow,
     resolve_hy3d_model,
+    resolve_target_height,
+    validate_with_godot,
 )
 
 TIPO_CHOICES = ("prop", "personaje", "edificio", "vehiculo", "arma")
@@ -75,7 +85,12 @@ def _parse_args() -> argparse.Namespace:
         "--altura",
         type=float,
         default=None,
-        help="Altura objetivo en metros. Si se omite, se conserva la escala de Hunyuan",
+        help="Altura objetivo en metros. Si se omite, usa la altura por tipo (prop 0.8 m)",
+    )
+    parser.add_argument(
+        "--sin-escala",
+        action="store_true",
+        help="Conserva la escala de Hunyuan en vez de aplicar la altura por tipo",
     )
     parser.add_argument("--sin-textura", action="store_true", help="Deja la malla sin texturizar")
     parser.add_argument(
@@ -97,6 +112,31 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--sin-blender", action="store_true", help="No optimiza el GLB con Blender")
     parser.add_argument("--sin-preview", action="store_true", help="No renderiza las vistas de revision")
+    parser.add_argument("--sin-godot", action="store_true", help="No importa el GLB en el proyecto QA de Godot")
+    parser.add_argument("--aprobar", action="store_true", help="Marca un GLB (--malla) como aprobado")
+    parser.add_argument("--rechazar", action="store_true", help="Marca un GLB (--malla) como rechazado")
+    parser.add_argument("--nota", default=None, help="Nota de revision para --aprobar o --rechazar")
+    parser.add_argument(
+        "--lote",
+        type=Path,
+        default=None,
+        help="JSON de lote con varios assets (sujeto, tipo, altura, semilla)",
+    )
+    parser.add_argument(
+        "--reanudar",
+        action="store_true",
+        help="Con --lote, salta items ya marcados ok en lote_report.json",
+    )
+    parser.add_argument(
+        "--parar-si-falla",
+        action="store_true",
+        help="Con --lote, detiene el lote al primer error",
+    )
+    parser.add_argument(
+        "--validar-glb",
+        action="store_true",
+        help="Valida la estructura glTF de un GLB existente (--malla)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Muestra el plan sin generar")
     parser.add_argument("--estado", action="store_true", help="Comprueba modelos y nodos 3D")
     parser.add_argument("--timeout", type=float, default=1800.0)
@@ -205,6 +245,223 @@ def _render_previews(
         return []
 
 
+def _export_lods_and_collision(
+    glb_path: Path,
+    *,
+    blender: Path | None,
+    skip: bool,
+) -> dict[str, str]:
+    if skip or blender is None:
+        return {}
+    print("\n>>> LOD y colisionadores")
+    try:
+        paths = export_game_sidecars_with_blender(glb_path, blender=blender)
+    except RuntimeError as exc:
+        print(f"Aviso: {exc}")
+        return {}
+    return {name: str(path) for name, path in paths.items()}
+
+
+def _godot_qa(glb_path: Path, root: Path, *, skip: bool) -> dict | None:
+    if skip:
+        return None
+    godot = find_godot()
+    if godot is None:
+        print("Aviso: Godot no encontrado; se omite la QA de importacion.")
+        return {"ok": False, "summary": "Godot no encontrado"}
+    print("\n>>> QA de importacion Godot")
+    report = validate_with_godot(glb_path, godot=godot, project_dir=root / "godot_qa")
+    if not report.get("ok"):
+        print("Aviso: Godot no confirmo la importacion del GLB.")
+    return {
+        "ok": bool(report.get("ok")),
+        "summary": report.get("summary"),
+    }
+
+
+def load_lote(path: Path) -> list[dict]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"No se pudo leer el lote {path}: {exc}") from exc
+    if isinstance(payload, list):
+        assets = payload
+    elif isinstance(payload, dict):
+        assets = payload.get("assets")
+    else:
+        assets = None
+    if not isinstance(assets, list) or not assets:
+        raise ValueError("El lote debe ser una lista o un objeto con assets[].")
+    items: list[dict] = []
+    for index, raw in enumerate(assets):
+        if not isinstance(raw, dict):
+            raise ValueError(f"El item {index} del lote no es un objeto.")
+        if not (raw.get("sujeto") or raw.get("imagen") or raw.get("malla")):
+            raise ValueError(f"El item {index} necesita sujeto, imagen o malla.")
+        tipo = raw.get("tipo", "prop")
+        if tipo not in TIPO_CHOICES:
+            raise ValueError(f"El item {index} tiene tipo no valido: {tipo}")
+        modelo = raw.get("modelo", "auto")
+        if modelo not in ("auto", "2.0", "2.1"):
+            raise ValueError(f"El item {index} tiene modelo no valido: {modelo}")
+        if raw.get("altura") is not None and float(raw["altura"]) <= 0:
+            raise ValueError(f"El item {index} tiene altura no valida.")
+        items.append(raw)
+    return items
+
+
+def lote_report_path(root: Path, prefijo: str) -> Path:
+    return root / "ComfyUI" / "output" / prefijo / "lote_report.json"
+
+
+def _args_for_lote_item(args: argparse.Namespace, item: dict) -> argparse.Namespace:
+    item_args = argparse.Namespace(**vars(args))
+    item_args.lote = None
+    item_args.sujeto = item.get("sujeto")
+    item_args.tipo = item.get("tipo", args.tipo)
+    item_args.extra = item.get("extra", args.extra)
+    item_args.imagen = Path(item["imagen"]) if item.get("imagen") else None
+    item_args.malla = Path(item["malla"]) if item.get("malla") else None
+    item_args.semilla = item.get("semilla", args.semilla)
+    item_args.modelo = item.get("modelo", args.modelo)
+    if "altura" in item:
+        item_args.altura = float(item["altura"]) if item["altura"] is not None else None
+    if item.get("sin_textura"):
+        item_args.sin_textura = True
+    if item.get("sin_escala"):
+        item_args.sin_escala = True
+    return item_args
+
+
+def _lote_item_key(index: int, item: dict) -> str:
+    label = str(item.get("sujeto") or item.get("imagen") or item.get("malla") or index)
+    return f"{index}:{label}"
+
+
+def _write_lote_report(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _validar_glb(args: argparse.Namespace, root: Path) -> None:
+    if not args.malla:
+        raise SystemExit("--validar-glb requiere --malla.")
+    mesh_path = resolve_project_path(args.malla, root)
+    if not mesh_path.is_file():
+        raise SystemExit(f"No existe la malla: {mesh_path}")
+    issues = validate_glb_structure(mesh_path)
+    report = inspect_glb(mesh_path)
+    print(f"GLB: {mesh_path}")
+    print(format_qa_summary(report))
+    if issues:
+        print("Estructura glTF:")
+        for issue in issues:
+            print(f"  - {issue}")
+        raise SystemExit("El GLB no pasa la validacion glTF.")
+    print("Estructura glTF: ok")
+
+
+def _run_lote(args: argparse.Namespace, root: Path, status: PipelineStatus) -> None:
+    lote_path = resolve_project_path(args.lote, root)
+    if not lote_path.is_file():
+        raise SystemExit(f"No existe el lote: {lote_path}")
+    try:
+        items = load_lote(lote_path)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    report_path = lote_report_path(root, args.prefijo)
+    previous: dict[str, dict] = {}
+    if args.reanudar and report_path.is_file():
+        saved = json.loads(report_path.read_text(encoding="utf-8"))
+        for entry in saved.get("items") or []:
+            if isinstance(entry, dict) and entry.get("key"):
+                previous[str(entry["key"])] = entry
+    print("=== Lote 3D ===")
+    print(f"Archivo: {lote_path}")
+    print(f"Items: {len(items)}")
+    results: list[dict] = []
+    failed = 0
+    for index, item in enumerate(items):
+        key = _lote_item_key(index, item)
+        print(f"\n--- Lote {index + 1}/{len(items)}: {key} ---")
+        if args.reanudar and previous.get(key, {}).get("status") == "ok":
+            print("Reanudado: ya estaba ok.")
+            results.append(previous[key])
+            _write_lote_report(
+                report_path,
+                {"schema_version": 1, "lote": str(lote_path), "items": results},
+            )
+            continue
+        item_args = _args_for_lote_item(args, item)
+        if args.dry_run:
+            print(
+                f"Plan: sujeto={item_args.sujeto!r} tipo={item_args.tipo} "
+                f"modelo={item_args.modelo} textura={not item_args.sin_textura}"
+            )
+            results.append({"key": key, "status": "dry-run", "sujeto": item_args.sujeto})
+            continue
+        try:
+            final_path = _generate_one(item_args, root, status)
+            results.append(
+                {
+                    "key": key,
+                    "status": "ok",
+                    "sujeto": item_args.sujeto,
+                    "final": str(final_path) if final_path else None,
+                }
+            )
+        except BaseExceptionGroup as group:
+            failed += 1
+            inner = generate.unwrap_exception(group)
+            message = str(inner) if str(inner) else "error"
+            print(f"Fallo en {key}: {message}")
+            results.append({"key": key, "status": "fail", "sujeto": item.get("sujeto"), "error": message})
+            _write_lote_report(
+                report_path,
+                {"schema_version": 1, "lote": str(lote_path), "items": results},
+            )
+            if args.parar_si_falla:
+                raise SystemExit(f"Lote detenido en {key}: {message}") from None
+            continue
+        except (SystemExit, RuntimeError, ValueError) as exc:
+            failed += 1
+            message = str(exc) if str(exc) else "error"
+            print(f"Fallo en {key}: {message}")
+            results.append({"key": key, "status": "fail", "sujeto": item.get("sujeto"), "error": message})
+            _write_lote_report(
+                report_path,
+                {"schema_version": 1, "lote": str(lote_path), "items": results},
+            )
+            if args.parar_si_falla:
+                raise SystemExit(f"Lote detenido en {key}: {message}") from None
+            continue
+        _write_lote_report(
+            report_path,
+            {"schema_version": 1, "lote": str(lote_path), "items": results},
+        )
+    if not args.dry_run:
+        _write_lote_report(
+            report_path,
+            {"schema_version": 1, "lote": str(lote_path), "items": results},
+        )
+        print(f"\nInforme de lote: {report_path}")
+    if failed:
+        raise SystemExit(f"Lote terminado con {failed} fallo(s).")
+
+
+def _review_asset(args: argparse.Namespace, root: Path) -> None:
+    if args.aprobar and args.rechazar:
+        raise SystemExit("Usa --aprobar o --rechazar, no ambos.")
+    if not args.malla:
+        raise SystemExit("--aprobar/--rechazar requiere --malla.")
+    mesh_path = resolve_project_path(args.malla, root)
+    if not mesh_path.is_file():
+        raise SystemExit(f"No existe la malla: {mesh_path}")
+    payload = record_review(mesh_path, approved=args.aprobar, note=args.nota)
+    print(f"Revision: {payload['qa_status']}")
+    print(f"Manifiesto: {mesh_path.with_suffix('.manifest.json')}")
+
+
 def _solo_texturas(args: argparse.Namespace, root: Path, status: PipelineStatus) -> None:
     if not args.malla:
         raise SystemExit("--solo-texturas requiere --malla con un GLB existente.")
@@ -235,27 +492,34 @@ def _solo_optimizar(args: argparse.Namespace, root: Path, status: PipelineStatus
     final_dir.mkdir(parents=True, exist_ok=True)
     stem = mesh_path.stem[:-6] if mesh_path.stem.endswith("_ready") else mesh_path.stem
     final_path = final_dir / f"{stem}_ready.glb"
+    target_height = resolve_target_height(args.tipo, args.altura, keep_source_scale=args.sin_escala)
     print("=== Optimizar GLB existente ===")
     print(f"GLB: {mesh_path}")
-    if args.altura is not None:
-        print(f"Altura: {args.altura} m")
+    if target_height is not None:
+        print(f"Altura: {target_height} m")
     optimize_with_blender(
         mesh_path,
         final_path,
         blender=status.blender_path,
         target_faces=args.caras,
         remesh=False,
-        target_height_m=args.altura,
+        target_height_m=target_height,
     )
     _render_previews(final_path, blender=status.blender_path, skip=args.sin_preview)
+    sidecars = _export_lods_and_collision(final_path, blender=status.blender_path, skip=args.sin_blender)
     extra = {
         "kind": "prop_3d",
         "source": "solo-optimizar",
         "mesh": str(mesh_path),
         "final": str(final_path),
-        "target_height_m": args.altura,
+        "target_height_m": target_height,
         "triangle_budget": args.caras,
         "collision": "box",
+        "lods": {key: sidecars[key] for key in ("lod1", "lod2") if key in sidecars},
+        "collision_meshes": {
+            key: sidecars[key] for key in ("collision_box", "collision_convex") if key in sidecars
+        },
+        "godot_qa": _godot_qa(final_path, root, skip=args.sin_godot),
     }
     _write_sidecars(final_path, require_texture=False, extra=extra, require_placement=True)
     print(f"\nAsset 3D optimizado:\n  Final: {final_path}")
@@ -273,6 +537,11 @@ def main() -> None:
     if args.altura is not None and args.altura <= 0:
         raise SystemExit("--altura debe ser un numero positivo en metros.")
 
+    if args.aprobar or args.rechazar:
+        ensure_venv(root)
+        _review_asset(args, root)
+        return
+
     if args.solo_texturas:
         ensure_venv(root)
         _solo_texturas(args, root, status)
@@ -283,10 +552,24 @@ def main() -> None:
         _solo_optimizar(args, root, status)
         return
 
+    if args.validar_glb:
+        _validar_glb(args, root)
+        return
+
+    if args.lote:
+        if not args.dry_run:
+            ensure_venv(root)
+        _run_lote(args, root, status)
+        return
+
     if not args.sujeto and not args.imagen and not args.malla:
-        raise SystemExit("Indica --sujeto, --imagen o --malla.")
+        raise SystemExit("Indica --sujeto, --imagen, --malla o --lote.")
 
     ensure_venv(root)
+    _generate_one(args, root, status)
+
+
+def _generate_one(args: argparse.Namespace, root: Path, status: PipelineStatus) -> Path | None:
     seed = args.semilla if args.semilla is not None else random.randint(1, 2_000_000_000)
     modelo = resolve_hy3d_model(args.modelo, status)
     pasos_malla = args.pasos_malla if args.pasos_malla is not None else hy3d_default_steps(modelo)
@@ -311,12 +594,15 @@ def main() -> None:
     print(f"Textura: {'si' if want_texture else 'no'}")
     if want_texture:
         print(f"Textura res: {args.textura_res}")
+    target_height = resolve_target_height(args.tipo, args.altura, keep_source_scale=args.sin_escala)
     print(f"Blender: {'no' if args.sin_blender else 'si'}")
-    if args.altura is not None:
-        print(f"Altura: {args.altura} m")
+    if target_height is not None:
+        print(f"Altura: {target_height} m")
+    else:
+        print("Altura: escala original")
 
     if args.dry_run:
-        return
+        return None
 
     if args.malla is None:
         _require_ready(status, need_texture=False, modelo=modelo)
@@ -375,7 +661,7 @@ def main() -> None:
                     blender=status.blender_path,
                     target_faces=args.caras,
                     remesh=True,
-                    target_height_m=args.altura,
+                    target_height_m=target_height,
                 )
             except RuntimeError as exc:
                 print(f"Aviso: {exc}")
@@ -406,7 +692,7 @@ def main() -> None:
                     blender=status.blender_path,
                     target_faces=args.caras,
                     remesh=True,
-                    target_height_m=args.altura,
+                    target_height_m=target_height,
                 )
             except RuntimeError as exc:
                 print(f"Aviso: {exc}")
@@ -450,7 +736,7 @@ def main() -> None:
                 blender=status.blender_path,
                 target_faces=args.caras,
                 remesh=False,
-                target_height_m=args.altura,
+                target_height_m=target_height,
             )
             optimized = True
         except RuntimeError as exc:
@@ -475,18 +761,29 @@ def main() -> None:
         "mesh": str(mesh_path) if mesh_path else None,
         "final": str(final_path),
         "sin_textura": not want_texture,
-        "target_height_m": args.altura,
+        "target_height_m": target_height,
         "triangle_budget": args.caras,
         "collision": "box",
         "reference_backend": "comfyui-sdxl",
     }
     _render_previews(final_path, blender=status.blender_path, skip=args.sin_preview)
+    sidecars = _export_lods_and_collision(
+        final_path,
+        blender=status.blender_path,
+        skip=args.sin_blender or not optimized,
+    )
+    extra["lods"] = {key: sidecars[key] for key in ("lod1", "lod2") if key in sidecars}
+    extra["collision_meshes"] = {
+        key: sidecars[key] for key in ("collision_box", "collision_convex") if key in sidecars
+    }
+    extra["godot_qa"] = _godot_qa(final_path, root, skip=args.sin_godot)
     _write_sidecars(
         final_path,
         require_texture=want_texture,
         extra=extra,
         require_placement=optimized,
     )
+    return final_path
 
 
 if __name__ == "__main__":

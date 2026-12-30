@@ -5,7 +5,9 @@ from pathlib import Path
 
 from mesh_pipeline import (
     build_concept_prompt,
+    export_game_sidecars_with_blender,
     find_blender,
+    find_godot,
     format_status,
     make_white_background_transparent,
     optimize_with_blender,
@@ -14,6 +16,8 @@ from mesh_pipeline import (
     prepare_hy3d_workflow,
     prepare_texture_workflow,
     resolve_hy3d_model,
+    resolve_target_height,
+    validate_with_godot,
 )
 
 
@@ -164,6 +168,13 @@ def test_flood_fill_clears_studio_background_but_keeps_subject(tmp_path: Path) -
     assert result.getpixel((3, 3))[3] == 255
 
 
+def test_resolve_target_height_uses_tipo_default_and_can_keep_source_scale() -> None:
+    assert resolve_target_height("prop", None) == 0.8
+    assert resolve_target_height("personaje", None) == 1.7
+    assert resolve_target_height("prop", 1.2) == 1.2
+    assert resolve_target_height("prop", None, keep_source_scale=True) is None
+
+
 def test_optimize_with_blender_grounds_and_centers_fixture(tmp_path: Path) -> None:
     import pytest
     from glb_inspect import inspect_glb, write_minimal_glb
@@ -193,3 +204,20 @@ def test_optimize_with_blender_grounds_and_centers_fixture(tmp_path: Path) -> No
     written = preview_with_blender(dest, preview_dir, blender=blender, size=128)
     assert len(written) == 4
     assert all(path.is_file() and path.stat().st_size > 0 for path in written)
+
+    sidecars = export_game_sidecars_with_blender(dest, blender=blender, dest_dir=tmp_path)
+    assert sidecars["lod1"].is_file()
+    assert sidecars["lod2"].is_file()
+    assert sidecars["collision_box"].is_file()
+    assert sidecars["collision_convex"].is_file()
+    lod1 = inspect_glb(sidecars["lod1"])
+    box = inspect_glb(sidecars["collision_box"])
+    assert lod1["has_geometry"] is True
+    assert box["has_geometry"] is True
+
+    godot = find_godot()
+    if godot is not None:
+        root = Path(__file__).resolve().parents[1]
+        report = validate_with_godot(dest, godot=godot, project_dir=root / "godot_qa")
+        assert report["ok"] is True
+        assert str(report["summary"]).startswith("godot_ok")

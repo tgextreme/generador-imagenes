@@ -83,9 +83,12 @@ Reinicia ComfyUI y genera un GLB:
 .\generar-3d.cmd --sujeto "cofre de madera medieval" --textura-res 1024
 .\generar-3d.cmd --solo-texturas --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020.glb
 .\generar-3d.cmd --solo-optimizar --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020.glb
+.\generar-3d.cmd --validar-glb --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020_ready.glb
+.\generar-3d.cmd --lote lotes\props_miravet.json --dry-run
+.\godot-qa.cmd --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020_ready.glb
 ```
 
-El flujo es: imagen de concepto SDXL, malla Hunyuan3D-2 o 2.1, textura GameAsset-Tex-4B y optimizacion con Blender. El GLB final queda en `ComfyUI/output/gamedev/3d/final/`, junto a `<asset>.qa.json` y la carpeta `<asset>_textures/` (al menos `basecolor.png`). Blender apoya el prop en Y=0, lo centra en XZ y el QA incluye una colision de caja. Junto al GLB quedan manifiesto, licencias y previews de revision. `--altura` fija metros; `--solo-optimizar` reprocesa un GLB ya generado. En el menu (`.\imagen-menu.cmd`) usa la opcion **Asset 3D (GLB)** y elige si quieres textura.
+El flujo es: imagen de concepto SDXL, malla Hunyuan3D-2 o 2.1, textura GameAsset-Tex-4B y optimizacion con Blender. El GLB final queda en `ComfyUI/output/gamedev/3d/final/`, junto a `<asset>.qa.json` y la carpeta `<asset>_textures/` (al menos `basecolor.png`). Blender apoya el prop en Y=0, lo centra en XZ y exporta LOD1/LOD2 mas colision box/convex. Por defecto un prop mide 0.8 m. Junto al GLB quedan manifiesto, licencias, previews y, si Godot esta instalado, una QA de importacion. `--altura` fija metros; `--sin-escala` conserva la de Hunyuan; `--solo-optimizar` reprocesa un GLB ya generado. `--lote lotes\props_miravet.json` recorre varios props; `--validar-glb` comprueba la estructura glTF. En el menu (`.\imagen-menu.cmd`) usa la opcion **Asset 3D (GLB)** y elige si quieres textura.
 
 `--modelo 2.0` usa Hunyuan3D-2; `--modelo 2.1` usa Hunyuan3D 2.1; `auto` elige 2.1 si el checkpoint esta instalado. Ambos generan geometria sin textura; GameAsset-Tex-4B pinta un albedo 2K (o 1024 con `--textura-res 1024`). Ese RGB no es un material PBR completo: Blender deja roughness/metallic como escalares. UltraTex (nodos de textura) es GPL-3.0. Hunyuan3D-2 usa licencia comunitaria Tencent (territorio publicado sin la UE). GameAsset-Tex-4B es Apache-2.0. Arquitectura: `docs/ARQUITECTURA_3D.md`.
 

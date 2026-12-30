@@ -62,10 +62,13 @@ Salida: `ComfyUI/output/<prefijo>/`
 .\generar-3d.cmd --sujeto "cofre de madera medieval" --textura-res 1024
 .\generar-3d.cmd --solo-texturas --malla ComfyUI\output\gamedev\3d\final\asset.glb
 .\generar-3d.cmd --solo-optimizar --malla ComfyUI\output\gamedev\3d\final\asset.glb
+.\generar-3d.cmd --validar-glb --malla ComfyUI\output\gamedev\3d\final\asset.glb
+.\generar-3d.cmd --lote lotes\props_miravet.json --dry-run
+.\godot-qa.cmd --malla ComfyUI\output\gamedev\3d\final\asset.glb
 .\imagen-menu.cmd
 ```
 
-Salida GLB: `ComfyUI/output/gamedev/3d/final/`. Junto al GLB: `<asset>.qa.json`, `<asset>.manifest.json`, `<asset>.licenses.md`, `<asset>_textures/basecolor.png` y `<asset>_preview/`. GameAsset-Tex-4B pinta albedo (1024/2048); no es PBR completo. Blender apoya el prop en Y=0 y centra XZ. `--altura` fija metros. Si se pidio textura, el CLI falla cuando faltan materiales o imagen embebida. Tras instalar nodos 3D, reinicia ComfyUI. Ver `docs/ARQUITECTURA_3D.md`.
+Salida GLB: `ComfyUI/output/gamedev/3d/final/`. Junto al GLB: `<asset>.qa.json`, `<asset>.manifest.json`, `<asset>.licenses.md`, `<asset>_textures/basecolor.png`, `<asset>_preview/`, LOD1/LOD2 y colision box/convex. GameAsset-Tex-4B pinta albedo (1024/2048); no es PBR completo. Blender apoya el prop en Y=0 y centra XZ. Un prop mide 0.8 m por defecto. Si se pidio textura, el CLI falla cuando faltan materiales o imagen embebida. `--lote` genera varios props desde JSON. `--validar-glb` comprueba la estructura glTF. Tras instalar nodos 3D, reinicia ComfyUI. Ver `docs/ARQUITECTURA_3D.md`.
 
 ## Presets gamedev
 

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "sujeto": "cofre de madera medieval",
+      "tipo": "prop",
+      "altura": 0.8
+    },
+    {
+      "sujeto": "puerta de castillo de roble con herrajes",
+      "tipo": "prop",
+      "altura": 2.2
+    },
+    {
+      "sujeto": "barril de madera con aros de hierro",
+      "tipo": "prop",
+      "altura": 0.9
+    }
+  ]
+}

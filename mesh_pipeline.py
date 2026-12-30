@@ -70,6 +70,13 @@ BLENDER_CANDIDATES = (
     Path(r"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe"),
     Path(r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"),
 )
+DEFAULT_HEIGHTS_M = {
+    "prop": 0.8,
+    "personaje": 1.7,
+    "edificio": 4.0,
+    "vehiculo": 2.2,
+    "arma": 1.0,
+}
 
 
 @dataclass(frozen=True)
@@ -98,6 +105,29 @@ def find_blender() -> Path | None:
             return candidate
     which = shutil.which("blender")
     return Path(which) if which else None
+
+
+def find_godot() -> Path | None:
+    env = os.environ.get("GODOT_BIN")
+    if env:
+        candidate = Path(env)
+        if candidate.is_file():
+            return candidate
+    which = shutil.which("godot") or shutil.which("godot4")
+    return Path(which) if which else None
+
+
+def resolve_target_height(
+    tipo: str,
+    altura: float | None,
+    *,
+    keep_source_scale: bool = False,
+) -> float | None:
+    if keep_source_scale:
+        return None
+    if altura is not None:
+        return altura
+    return DEFAULT_HEIGHTS_M.get(tipo, DEFAULT_HEIGHTS_M["prop"])
 
 
 def pipeline_status(root: Path | None = None) -> PipelineStatus:
@@ -436,3 +466,82 @@ def preview_with_blender(
             if line.startswith("preview:"):
                 print(line)
     return written
+
+
+def game_sidecar_paths(glb_path: Path) -> dict[str, Path]:
+    stem = glb_path.stem
+    parent = glb_path.parent
+    return {
+        "lod1": parent / f"{stem}_lod1.glb",
+        "lod2": parent / f"{stem}_lod2.glb",
+        "collision_box": parent / f"{stem}_collision_box.glb",
+        "collision_convex": parent / f"{stem}_collision_convex.glb",
+    }
+
+
+def export_game_sidecars_with_blender(
+    source_glb: Path,
+    *,
+    blender: Path,
+    dest_dir: Path | None = None,
+) -> dict[str, Path]:
+    root = project_root()
+    script = root / "blender" / "export_game_sidecars.py"
+    out_dir = dest_dir or source_glb.parent
+    cmd = [
+        str(blender),
+        "--background",
+        "--factory-startup",
+        "--python",
+        str(script),
+        "--",
+        str(source_glb.resolve()),
+        str(out_dir.resolve()),
+    ]
+    completed = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    paths = game_sidecar_paths(source_glb)
+    missing = [path for path in paths.values() if not path.is_file()]
+    if completed.returncode != 0 or missing:
+        detail = (completed.stderr or completed.stdout or "").strip()
+        raise RuntimeError(f"Blender no pudo exportar LOD/colision.\n{detail}")
+    if completed.stdout:
+        for line in completed.stdout.splitlines():
+            if line.startswith("sidecar:") or "caras" in line:
+                print(line)
+    return paths
+
+
+def validate_with_godot(
+    source_glb: Path,
+    *,
+    godot: Path,
+    project_dir: Path,
+) -> dict[str, object]:
+    assets = project_dir / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    dest = assets / "qa_asset.glb"
+    shutil.copy2(source_glb, dest)
+    import_cmd = [str(godot), "--headless", "--path", str(project_dir), "--import"]
+    imported = subprocess.run(import_cmd, check=False, capture_output=True, text=True)
+    check_cmd = [
+        str(godot),
+        "--headless",
+        "--path",
+        str(project_dir),
+        "--script",
+        "res://qa_check.gd",
+    ]
+    checked = subprocess.run(check_cmd, check=False, capture_output=True, text=True)
+    output = "\n".join(
+        part for part in ((imported.stdout or ""), (imported.stderr or ""), (checked.stdout or ""), (checked.stderr or "")) if part
+    )
+    summary = next((line.strip() for line in output.splitlines() if line.strip().startswith("godot_ok")), "")
+    ok = imported.returncode == 0 and checked.returncode == 0 and bool(summary)
+    if summary:
+        print(summary)
+    return {
+        "ok": ok,
+        "summary": summary or "Godot no confirmo la importacion.",
+        "detail": output.strip(),
+        "imported_glb": str(dest),
+    }

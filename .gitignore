@@ -15,3 +15,7 @@ workflows/.generated/
 .pytest_cache/
 .env
 
+# Proyecto QA de Godot: cache e importaciones locales.
+godot_qa/.godot/
+godot_qa/assets/
+

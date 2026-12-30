@@ -42,6 +42,11 @@ def test_gameasset_tex_workflow_has_texture_nodes() -> None:
     assert "UTXUnwrapMeshUVV25" in by_type
     assert "UTXFastSurfaceTextureBaker" in by_type
     assert by_type["UTXFastSurfaceTextureBaker"]["widgets_values"][0] == 2048
+    assert by_type["UTXGenerateTextureViewsV23"]["widgets_values"][3] == "albedo"
+    baker_inputs = {item["name"]: item.get("link") for item in by_type["UTXFastSurfaceTextureBaker"]["inputs"]}
+    assert baker_inputs["albedo_setup"] is not None
+    assert baker_inputs["mr_setup"] is None
+    assert baker_inputs["mr_views"] is None
     assert "SaveGLB" in by_type
     assert "Generador3DCompatPatch" in by_type
 

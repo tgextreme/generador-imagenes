@@ -321,6 +321,13 @@ def run_asset_3d(root: Path, input_fn: Callable[[str], str] = input) -> int:
         default_key="si",
         input_fn=input_fn,
     )
+    from mesh_pipeline import DEFAULT_HEIGHTS_M
+
+    default_height = DEFAULT_HEIGHTS_M.get(tipo or "prop", 0.8)
+    altura_raw = _read_line(
+        f"Altura en metros (Enter = {default_height}, 0 = escala original): ",
+        input_fn,
+    )
     seed_raw = _read_line("Semilla fija (Enter = aleatoria): ", input_fn)
     python = root / ".venv" / "Scripts" / "python.exe"
     script = root / "generar_3d.py"
@@ -331,6 +338,10 @@ def run_asset_3d(root: Path, input_fn: Callable[[str], str] = input) -> int:
         argv.extend(["--extra", extra])
     if textura == "no":
         argv.append("--sin-textura")
+    if altura_raw.strip() in {"0", "original"}:
+        argv.append("--sin-escala")
+    elif altura_raw:
+        argv.extend(["--altura", altura_raw])
     if seed_raw.isdigit():
         argv.extend(["--semilla", seed_raw])
     print("\n>>> " + " ".join(f'"{part}"' if " " in part else part for part in argv))

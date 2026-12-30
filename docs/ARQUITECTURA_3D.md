@@ -14,7 +14,8 @@ texto / imagen
     → textura GameAsset-Tex-4B + UltraTex (albedo 1024 o 2048)
     → Blender conserva UV, materiales e imágenes embebidas
     → Blender quita el disco de suelo, centra XY y apoya la base en Y=0
-    → GLB final + mapas sidecar + informe QA + manifiesto + previews
+    → GLB final + LOD1/LOD2 + colision box/convex
+    → previews + manifiesto + QA de importacion Godot
 ```
 
 Salida: `ComfyUI/output/gamedev/3d/final/`.
@@ -26,16 +27,18 @@ Salida: `ComfyUI/output/gamedev/3d/final/`.
 | Textura | SF3D trae UV+textura; PBR completo más adelante | GameAsset-Tex-4B pinta **albedo/basecolor** |
 | Postproceso | Blender normaliza y QA | `blender/optimize_game_asset.py` + `glb_inspect.py` |
 | Orquestación | FastAPI, SQLite, cola, UI | CLI `generar-3d.cmd` y menú `imagen-menu.cmd` |
-| Lotes / Godot CI | Diez props, import Godot | Fuera de este MVP |
+| Godot | Proyecto QA e import headless | `godot_qa/` + `.\godot-qa.cmd` |
+| Lotes | Diez props con cola | CLI `--lote` secuencial, informe y reanudacion |
 
 ## Texturas 3D
 
 La sección 10 de la spec distingue albedo y mapas PBR. Aquí:
 
-- GameAsset-Tex-4B genera un atlas **basecolor/albedo** (por defecto 2048).
+- GameAsset-Tex-4B genera un atlas **basecolor/albedo** (por defecto 2048). El LoRA instalado es de albedo; no hay adaptador MR de GameAsset, asi que el baker deja `mr_setup`/`mr_views` desconectados.
 - El GLB final debe llevar materiales, UVs e imagen PNG embebida.
 - Blender, en el paso `keep` (después de texturizar), empaqueta imágenes, marca el albedo como sRGB y deja `roughness=0.7` y `metallic=0.0` si no hay mapas enlazados.
-- El postproceso de juego quita islas finas pegadas al suelo (el anillo residual de Hunyuan), centra el prop en XZ, pone la base en Y=0 (glTF) y escribe una colisión de caja en el QA. `--altura` escala a metros; si se omite, se conserva la escala original.
+- El postproceso de juego quita islas finas pegadas al suelo (el anillo residual de Hunyuan), centra el prop en XZ, pone la base en Y=0 (glTF) y escribe una colisión de caja en el QA. Por defecto escala a la altura del tipo (`prop` 0.8 m). `--altura` la sustituye; `--sin-escala` conserva la escala de Hunyuan.
+- Tras el LOD0 se exportan LOD1, LOD2, `collision_box` y `collision_convex`.
 - Un RGB de IA **no** es un material PBR completo: puede llevar luces horneadas. No se inventan normales ni roughness a partir de la luminancia.
 
 Tras el GLB final se escriben:
@@ -50,6 +53,10 @@ ComfyUI/output/gamedev/3d/final/<asset>_preview/front.png
 ComfyUI/output/gamedev/3d/final/<asset>_preview/rear.png
 ComfyUI/output/gamedev/3d/final/<asset>_preview/side.png
 ComfyUI/output/gamedev/3d/final/<asset>_preview/perspective.png
+ComfyUI/output/gamedev/3d/final/<asset>_lod1.glb
+ComfyUI/output/gamedev/3d/final/<asset>_lod2.glb
+ComfyUI/output/gamedev/3d/final/<asset>_collision_box.glb
+ComfyUI/output/gamedev/3d/final/<asset>_collision_convex.glb
 ```
 
 El JSON de QA incluye materiales, texturas embebidas, UVs, resolución, triángulos, caja envolvente, semilla, backend de malla y de textura.
@@ -63,6 +70,11 @@ El JSON de QA incluye materiales, texturas embebidas, UVs, resolución, triángu
 .\generar-3d.cmd --solo-texturas --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020.glb
 .\generar-3d.cmd --solo-optimizar --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020.glb
 .\generar-3d.cmd --sujeto "cofre de madera medieval" --altura 0.8
+.\generar-3d.cmd --aprobar --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020_ready.glb
+.\generar-3d.cmd --validar-glb --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020_ready.glb
+.\generar-3d.cmd --lote lotes\props_miravet.json --dry-run
+.\generar-3d.cmd --lote lotes\props_miravet.json --reanudar
+.\godot-qa.cmd --malla ComfyUI\output\gamedev\3d\final\textured_00001__2020_ready.glb
 ```
 
 - `--sin-textura`: malla permitida sin mapas.
@@ -70,7 +82,12 @@ El JSON de QA incluye materiales, texturas embebidas, UVs, resolución, triángu
 - `--solo-texturas`: extrae mapas de un GLB existente; no regenera la malla.
 - `--solo-optimizar`: reprocesa un GLB con Blender (limpieza de suelo, pivote, QA) sin GPU.
 - `--altura`: altura objetivo en metros. El GLB queda con la base en Y=0.
+- `--sin-escala`: no aplica la altura por tipo.
 - `--sin-preview`: omite los renders de revision.
+- `--sin-godot`: omite la importacion de QA en Godot.
+- `--aprobar` / `--rechazar`: cierra la revision humana en el manifiesto.
+- `--validar-glb`: comprueba cabecera, buffers, accessors, POSITION, indices, UV e imagenes embebidas.
+- `--lote`: genera varios assets desde un JSON. `--reanudar` salta items ok; `--parar-si-falla` detiene el lote. Informe: `ComfyUI/output/gamedev/3d/lote_report.json`.
 
 Si se pidió textura y el GLB final no tiene materiales o textura embebida, el proceso falla. El resumen de consola muestra el estado de UV, materiales y mapas.
 
@@ -78,7 +95,7 @@ Si se pidió textura y el GLB final no tiene materiales o textura embebida, el p
 
 Controles automáticos actuales:
 
-1. Cabecera GLB (`glTF` v2, tamaño coherente).
+1. Cabecera GLB (`glTF` v2, tamaño coherente) y estructura glTF: buffers, accessors, POSITION FLOAT, indices en rango, UV e imagenes embebidas.
 2. Geometría presente.
 3. Si hay textura: materiales, imagen embebida y UV.
 4. Recuento de triángulos y dimensiones.
@@ -87,7 +104,9 @@ Controles automáticos actuales:
 7. Presupuesto de triángulos (`--caras`).
 8. Manifiesto reproducible (`asset_id` derivado del SHA-256, semilla, backends).
 9. Previews frontal, trasera, lateral y perspectiva para revisión humana.
-10. Sidecar JSON con procedencia mínima.
+10. LOD1/LOD2 y mallas de colision box/convex.
+11. Importacion headless en Godot 4.
+12. Sidecar JSON con procedencia mínima.
 
 Sigue haciendo falta revisión humana: silueta, partes flotantes, luces horneadas en el albedo, escala en el motor e importación en Godot. Un GLB que abre no es automáticamente game-ready.
 
@@ -107,7 +126,7 @@ Uso local de generación: el usuario ya pidió Hunyuan. Redistribuir pesos, nodo
 - App AssetForge (FastAPI, SQLite, worker, UI Three.js).
 - Sustituir Hunyuan por Stable Fast 3D, TripoSR o TRELLIS.
 - Mapas PBR completos (normal, roughness, metallic, AO, height) generados por IA.
-- LOD1/LOD2, colisionadores convexos, atlas 2D, sprites con alfa de producción, lotes de diez props y CI de Godot.
+- Atlas 2D y sprites con alfa de producción.
 - Personajes con rig, deformación y animación.
 
 ## Qué sí se incorporó de la spec
@@ -119,4 +138,8 @@ Uso local de generación: el usuario ya pidió Hunyuan. Redistribuir pesos, nodo
 - Validación GLB preliminar sin trimesh (cabecera + JSON glTF).
 - Normalización de props estáticos: centro XZ, base en el suelo, altura opcional y colisión de caja.
 - Manifiesto, nota de licencias y previews de revisión junto al GLB.
+- LOD1/LOD2, colisionadores box/convex, altura por tipo y QA headless en Godot 4.
+- Aprobación o rechazo humano en el manifiesto.
+- Lote CLI secuencial con informe y reanudacion.
+- Validacion glTF mas estricta del GLB final.
 - Avisos de licencia territorial y de UltraTex.

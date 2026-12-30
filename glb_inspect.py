@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import struct
 import uuid
 from io import BytesIO
@@ -21,6 +22,9 @@ TEXTURE_NOTE = (
 DEFAULT_ROUGHNESS = 0.7
 DEFAULT_METALLIC = 0.0
 PLACEMENT_TOLERANCE = 0.02
+COMPONENT_SIZE = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+TYPE_COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
+INDEX_COMPONENT_TYPES = {5121, 5123, 5125}
 
 
 def read_glb_header(path: Path) -> tuple[bytes, int, int]:
@@ -52,7 +56,266 @@ def _read_chunks(path: Path) -> tuple[dict[str, Any], bytes]:
             blob = payload
     if gltf is None:
         raise ValueError(f"GLB sin chunk JSON: {path}")
+    if offset != len(data):
+        raise ValueError(f"GLB con bytes sobrantes tras los chunks: {path}")
     return gltf, blob
+
+
+def _is_finite_number(value: Any) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _accessor_span(accessor: dict[str, Any], view: dict[str, Any]) -> int | None:
+    component = COMPONENT_SIZE.get(int(accessor.get("componentType") or 0))
+    count_per = TYPE_COUNT.get(str(accessor.get("type") or ""))
+    count = int(accessor.get("count") or 0)
+    if component is None or count_per is None or count < 0:
+        return None
+    element = component * count_per
+    stride = int(view.get("byteStride") or element)
+    if stride < element:
+        return None
+    offset = int(accessor.get("byteOffset") or 0)
+    if count == 0:
+        return offset
+    return offset + stride * (count - 1) + element
+
+
+def _read_index_values(gltf: dict[str, Any], blob: bytes, accessor_index: int) -> list[int] | None:
+    accessors = gltf.get("accessors") or []
+    views = gltf.get("bufferViews") or []
+    if accessor_index < 0 or accessor_index >= len(accessors):
+        return None
+    accessor = accessors[accessor_index]
+    if str(accessor.get("type") or "") != "SCALAR":
+        return None
+    component_type = int(accessor.get("componentType") or 0)
+    if component_type not in INDEX_COMPONENT_TYPES:
+        return None
+    view_index = accessor.get("bufferView")
+    if view_index is None:
+        return None
+    view_index = int(view_index)
+    if view_index < 0 or view_index >= len(views):
+        return None
+    view = views[view_index]
+    component = COMPONENT_SIZE[component_type]
+    count = int(accessor.get("count") or 0)
+    stride = int(view.get("byteStride") or component)
+    start = int(view.get("byteOffset") or 0) + int(accessor.get("byteOffset") or 0)
+    fmt = {5121: "<B", 5123: "<H", 5125: "<I"}[component_type]
+    values: list[int] = []
+    for index in range(count):
+        offset = start + index * stride
+        if offset < 0 or offset + component > len(blob):
+            return None
+        values.append(struct.unpack_from(fmt, blob, offset)[0])
+    return values
+
+
+def validate_glb_structure(path: Path) -> list[str]:
+    """Comprueba reglas glTF 2.0 basicas. Devuelve avisos; lista vacia = OK."""
+    issues: list[str] = []
+    try:
+        data = path.read_bytes()
+        if len(data) < 12:
+            return [f"Encabezado GLB incompleto: {path}"]
+        magic, version, declared_size = struct.unpack_from("<4sII", data, 0)
+        if magic != GLB_MAGIC or version != 2:
+            issues.append("Encabezado GLB invalido.")
+        if declared_size != len(data):
+            issues.append("Tamano GLB declarado no coincide.")
+        offset = 12
+        gltf: dict[str, Any] | None = None
+        blob = b""
+        chunk_index = 0
+        while offset + 8 <= len(data):
+            chunk_len, chunk_type = struct.unpack_from("<I4s", data, offset)
+            if chunk_len % 4 != 0:
+                issues.append(f"Chunk {chunk_index} no esta alineado a 4 bytes.")
+            offset += 8
+            if offset + chunk_len > len(data):
+                issues.append(f"Chunk {chunk_index} se sale del archivo.")
+                break
+            payload = data[offset : offset + chunk_len]
+            offset += chunk_len
+            if chunk_index == 0 and chunk_type != JSON_CHUNK:
+                issues.append("El primer chunk GLB debe ser JSON.")
+            if chunk_type == JSON_CHUNK:
+                if gltf is not None:
+                    issues.append("GLB con mas de un chunk JSON.")
+                try:
+                    gltf = json.loads(payload.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    issues.append("Chunk JSON glTF ilegible.")
+            elif chunk_type == BIN_CHUNK:
+                blob = payload
+            chunk_index += 1
+        if gltf is None:
+            issues.append("GLB sin chunk JSON.")
+            return issues
+        if offset != len(data):
+            issues.append("GLB con bytes sobrantes tras los chunks.")
+    except OSError as exc:
+        return [f"No se pudo leer el GLB: {exc}"]
+
+    asset = gltf.get("asset") or {}
+    if str(asset.get("version") or "") != "2.0":
+        issues.append("asset.version debe ser 2.0.")
+
+    buffers = gltf.get("buffers") or []
+    views = gltf.get("bufferViews") or []
+    accessors = gltf.get("accessors") or []
+    meshes = gltf.get("meshes") or []
+    images = gltf.get("images") or []
+    textures = gltf.get("textures") or []
+    materials = gltf.get("materials") or []
+
+    if not buffers:
+        issues.append("El GLB no declara buffers.")
+    else:
+        declared = int(buffers[0].get("byteLength") or 0)
+        if declared < 0:
+            issues.append("buffers[0].byteLength es negativo.")
+        elif blob and declared > len(blob):
+            issues.append("buffers[0].byteLength supera el chunk BIN.")
+        elif not blob and declared > 0:
+            issues.append("El GLB declara un buffer BIN que no esta embebido.")
+
+    for index, view in enumerate(views):
+        buffer_index = int(view.get("buffer") or 0)
+        start = int(view.get("byteOffset") or 0)
+        length = int(view.get("byteLength") or 0)
+        if buffer_index < 0 or buffer_index >= len(buffers):
+            issues.append(f"bufferView {index} apunta a un buffer inexistente.")
+            continue
+        limit = int(buffers[buffer_index].get("byteLength") or 0)
+        if start < 0 or length < 0 or start + length > limit:
+            issues.append(f"bufferView {index} se sale del buffer.")
+        stride = view.get("byteStride")
+        if stride is not None and (int(stride) < 4 or int(stride) > 252 or int(stride) % 4 != 0):
+            issues.append(f"bufferView {index} tiene byteStride invalido.")
+
+    for index, accessor in enumerate(accessors):
+        component_type = int(accessor.get("componentType") or 0)
+        accessor_type = str(accessor.get("type") or "")
+        count = int(accessor.get("count") or 0)
+        if component_type not in COMPONENT_SIZE:
+            issues.append(f"Accessor {index} tiene componentType invalido.")
+        if accessor_type not in TYPE_COUNT:
+            issues.append(f"Accessor {index} tiene type invalido.")
+        if count < 0:
+            issues.append(f"Accessor {index} tiene count negativo.")
+        view_index = accessor.get("bufferView")
+        if view_index is None:
+            continue
+        view_index = int(view_index)
+        if view_index < 0 or view_index >= len(views):
+            issues.append(f"Accessor {index} apunta a un bufferView inexistente.")
+            continue
+        span = _accessor_span(accessor, views[view_index])
+        view_len = int(views[view_index].get("byteLength") or 0)
+        if span is None:
+            issues.append(f"Accessor {index} no se puede medir.")
+        elif span > view_len:
+            issues.append(f"Accessor {index} se sale de su bufferView.")
+        for bound_name in ("min", "max"):
+            bound = accessor.get(bound_name)
+            if bound is None:
+                continue
+            if not isinstance(bound, list) or not bound:
+                issues.append(f"Accessor {index} tiene {bound_name} invalido.")
+                continue
+            if any(not _is_finite_number(item) for item in bound):
+                issues.append(f"Accessor {index} tiene {bound_name} no finito.")
+
+    if not meshes:
+        issues.append("El GLB no contiene mallas.")
+    for mesh_index, mesh in enumerate(meshes):
+        primitives = mesh.get("primitives") or []
+        if not primitives:
+            issues.append(f"La malla {mesh_index} no tiene primitivas.")
+        for prim_index, primitive in enumerate(primitives):
+            attrs = primitive.get("attributes") or {}
+            pos = attrs.get("POSITION")
+            label = f"Malla {mesh_index} primitiva {prim_index}"
+            if pos is None:
+                issues.append(f"{label} no tiene POSITION.")
+                continue
+            pos = int(pos)
+            if pos < 0 or pos >= len(accessors):
+                issues.append(f"{label} apunta a un POSITION inexistente.")
+                continue
+            position = accessors[pos]
+            if str(position.get("type") or "") != "VEC3" or int(position.get("componentType") or 0) != 5126:
+                issues.append(f"{label} POSITION debe ser VEC3 FLOAT.")
+            amin = position.get("min")
+            amax = position.get("max")
+            if not (isinstance(amin, list) and isinstance(amax, list) and len(amin) >= 3 and len(amax) >= 3):
+                issues.append(f"{label} POSITION necesita min/max de 3 ejes.")
+            elif all(_is_finite_number(amin[axis]) and _is_finite_number(amax[axis]) for axis in range(3)):
+                if any(float(amin[axis]) > float(amax[axis]) for axis in range(3)):
+                    issues.append(f"{label} POSITION tiene min mayor que max.")
+            vertex_count = int(position.get("count") or 0)
+            uv = attrs.get("TEXCOORD_0")
+            if uv is not None:
+                uv = int(uv)
+                if uv < 0 or uv >= len(accessors):
+                    issues.append(f"{label} TEXCOORD_0 inexistente.")
+                elif int(accessors[uv].get("count") or 0) != vertex_count:
+                    issues.append(f"{label} UV no coincide con el numero de vertices.")
+            mode = int(primitive.get("mode", 4))
+            if "indices" in primitive:
+                indices_index = int(primitive["indices"])
+                if indices_index < 0 or indices_index >= len(accessors):
+                    issues.append(f"{label} indices inexistentes.")
+                    continue
+                index_count = int(accessors[indices_index].get("count") or 0)
+                if mode == 4 and index_count % 3 != 0:
+                    issues.append(f"{label} indices de triangulos no son multiplo de 3.")
+                values = _read_index_values(gltf, blob, indices_index)
+                if values is None:
+                    issues.append(f"{label} no se pudieron leer los indices.")
+                elif values and (min(values) < 0 or max(values) >= vertex_count):
+                    issues.append(f"{label} tiene un indice fuera de rango.")
+            elif mode == 4 and vertex_count % 3 != 0:
+                issues.append(f"{label} vertices sin indices no son multiplo de 3.")
+            material = primitive.get("material")
+            if material is not None and (int(material) < 0 or int(material) >= len(materials)):
+                issues.append(f"{label} apunta a un material inexistente.")
+
+    for index, image in enumerate(images):
+        if "bufferView" in image:
+            view_index = int(image["bufferView"])
+            if view_index < 0 or view_index >= len(views):
+                issues.append(f"Imagen {index} apunta a un bufferView inexistente.")
+        elif not str(image.get("uri") or "").startswith("data:"):
+            issues.append(f"Imagen {index} no esta embebida.")
+
+    for index, texture in enumerate(textures):
+        source = texture.get("source")
+        if source is None or int(source) < 0 or int(source) >= len(images):
+            issues.append(f"Textura {index} apunta a una imagen inexistente.")
+
+    def _check_texture_info(info: Any, label: str) -> None:
+        if not info:
+            return
+        tex_index = info.get("index")
+        if tex_index is None or int(tex_index) < 0 or int(tex_index) >= len(textures):
+            issues.append(f"{label} apunta a una textura inexistente.")
+
+    for index, material in enumerate(materials):
+        pbr = material.get("pbrMetallicRoughness") or {}
+        _check_texture_info(pbr.get("baseColorTexture"), f"Material {index} baseColor")
+        _check_texture_info(pbr.get("metallicRoughnessTexture"), f"Material {index} metallicRoughness")
+        _check_texture_info(material.get("normalTexture"), f"Material {index} normal")
+        _check_texture_info(material.get("occlusionTexture"), f"Material {index} occlusion")
+        _check_texture_info(material.get("emissiveTexture"), f"Material {index} emissive")
+
+    return issues
 
 
 def _image_bytes(gltf: dict[str, Any], blob: bytes, image: dict[str, Any]) -> bytes | None:
@@ -230,6 +493,7 @@ def inspect_glb(path: Path) -> dict[str, Any]:
     bounds_min, bounds_max, dimensions = _bounds(gltf)
     placement = placement_flags(bounds_min, bounds_max)
     collision = box_collision(bounds_min, bounds_max, dimensions)
+    gltf_issues = validate_glb_structure(path)
     return {
         "path": str(path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -258,6 +522,8 @@ def inspect_glb(path: Path) -> dict[str, Any]:
         "roughness_factor": roughness,
         "metallic_factor": metallic,
         "images": image_reports,
+        "gltf_ok": not gltf_issues,
+        "gltf_issues": gltf_issues,
         "pbr_note": TEXTURE_NOTE,
     }
 
@@ -369,6 +635,8 @@ def evaluate_texture_qa(
     require_placement: bool = False,
 ) -> tuple[bool, list[str]]:
     issues: list[str] = []
+    for item in report.get("gltf_issues") or []:
+        issues.append(str(item))
     if not report.get("has_geometry"):
         issues.append("El GLB no contiene geometria.")
     if require_texture:
@@ -465,12 +733,39 @@ def write_manifest(
         "qa": str(glb_path.with_suffix(".qa.json").resolve()),
         "previews": previews,
         "collision": report.get("collision"),
+        "collision_meshes": extra.get("collision_meshes"),
+        "lods": extra.get("lods"),
+        "godot_qa": extra.get("godot_qa"),
         "grounded": report.get("grounded"),
         "xy_centered": report.get("xy_centered"),
     }
     path = manifest_path_for(glb_path)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
+
+
+def record_review(
+    glb_path: Path,
+    *,
+    approved: bool,
+    note: str | None = None,
+) -> dict[str, Any]:
+    manifest_path = manifest_path_for(glb_path)
+    if not manifest_path.is_file():
+        finalize_asset_sidecars(glb_path)
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    payload["approval"] = "approved" if approved else "rejected"
+    payload["qa_status"] = "approved" if approved else "rejected"
+    payload["review_note"] = note
+    manifest_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    qa_path = glb_path.with_suffix(".qa.json")
+    if qa_path.is_file():
+        qa_payload = json.loads(qa_path.read_text(encoding="utf-8"))
+        qa_payload["approval"] = payload["approval"]
+        qa_payload["qa_status"] = payload["qa_status"]
+        qa_payload["review_note"] = note
+        qa_path.write_text(json.dumps(qa_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return payload
 
 
 def write_licenses(glb_path: Path) -> Path:
@@ -521,6 +816,9 @@ def finalize_asset_sidecars(
     report["licenses_path"] = licenses
     report["previews"] = [Path(path) for path in previews]
     report["preview_dir"] = preview_dir if previews else None
+    for key in ("lods", "collision_meshes", "godot_qa"):
+        if key in extra:
+            report[key] = extra[key]
     return report
 
 
@@ -542,6 +840,7 @@ def format_qa_summary(report: dict[str, Any]) -> str:
         f"  Suelo Y=0: {'si' if report.get('grounded') else 'no'}",
         f"  Centrado XZ: {'si' if report.get('xy_centered') else 'no'}",
         f"  Colision: {(report.get('collision') or {}).get('type') or 'ninguna'}",
+        f"  glTF: {'ok' if report.get('gltf_ok', True) else 'fallo'}",
         f"  PBR: albedo + roughness={report.get('roughness_factor')} metallic={report.get('metallic_factor')}",
     ]
     extracted = report.get("extracted_textures") or []
@@ -558,6 +857,19 @@ def format_qa_summary(report: dict[str, Any]) -> str:
         lines.append("  Previews:")
         for path in previews:
             lines.append(f"    - {path}")
+    lods = report.get("lods") or {}
+    if lods:
+        lines.append("  LOD:")
+        for name, path in lods.items():
+            lines.append(f"    - {name}: {path}")
+    collision_meshes = report.get("collision_meshes") or {}
+    if collision_meshes:
+        lines.append("  Colisionadores:")
+        for name, path in collision_meshes.items():
+            lines.append(f"    - {name}: {path}")
+    godot_qa = report.get("godot_qa")
+    if isinstance(godot_qa, dict):
+        lines.append(f"  Godot: {'ok' if godot_qa.get('ok') else 'aviso'} {godot_qa.get('summary') or ''}".rstrip())
     for issue in report.get("qa_issues") or []:
         lines.append(f"  Aviso QA: {issue}")
     return "\n".join(lines)
